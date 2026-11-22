@@ -2,425 +2,397 @@
 (function () {
     'use strict';
 
-    if (window.lampa_modern_player_loaded) return;
-    window.lampa_modern_player_loaded = true;
+    // Lampa Modern Player UI
+    // Улучшение штатного плеера Lampa для браузера.
+    // Не создаёт отдельный плеер и не заменяет штатные аудиодорожки.
 
-    var styleId = 'lmp-style';
-    var rootId = 'lmp-controls';
-    var video = null;
-    var root = null;
-    var hideTimer = null;
-    var lastPlayerData = null;
+    var PLUGIN_ID = 'lampa_modern_player_ui';
+
+    if (window[PLUGIN_ID]) return;
+    window[PLUGIN_ID] = true;
+
+    var cssId = 'lmp-modern-player-style';
+    var started = false;
+    var playerActive = false;
+    var keyHandler = null;
+
+    function log() {
+        var args = Array.prototype.slice.call(arguments);
+        args.unshift('[LMP]');
+        console.log.apply(console, args);
+    }
 
     function addStyles() {
-        if (document.getElementById(styleId)) return;
+        if (document.getElementById(cssId)) return;
 
-        var css = `
-        #${rootId} {
-            position: absolute;
-            inset: 0;
-            z-index: 9999;
-            display: flex;
-            flex-direction: column;
-            justify-content: flex-end;
-            padding: 28px;
-            box-sizing: border-box;
-            color: #fff;
-            font-family: Arial, sans-serif;
-            background: linear-gradient(
-                transparent 45%,
-                rgba(0,0,0,.25) 65%,
-                rgba(0,0,0,.88) 100%
-            );
-            opacity: 1;
-            transition: opacity .25s ease;
-        }
-        #${rootId}.lmp-hidden {
-            opacity: 0;
-            pointer-events: none;
-        }
-        #${rootId} .lmp-row {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-        #${rootId} .lmp-title {
-            font-size: 20px;
-            font-weight: 600;
-            margin-bottom: 18px;
-        }
-        #${rootId} button {
-            color: #fff;
-            border: 1px solid rgba(255,255,255,.2);
-            background: rgba(35,35,40,.8);
-            border-radius: 14px;
-            padding: 12px 17px;
-            font-size: 15px;
-            cursor: pointer;
-            backdrop-filter: blur(12px);
-        }
-        #${rootId} button:hover,
-        #${rootId} button:focus {
-            background: rgba(255,255,255,.22);
-            outline: 2px solid white;
-        }
-        #${rootId} .lmp-progress {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 18px;
-            font-size: 13px;
-            font-variant-numeric: tabular-nums;
-        }
-        #${rootId} input[type=range] {
-            flex: 1;
-            min-width: 50px;
-            accent-color: #fff;
-            cursor: pointer;
-        }
-        #${rootId} .lmp-secondary {
-            margin-top: 14px;
-        }
-        #${rootId} select {
-            max-width: 45%;
-            padding: 10px;
-            border-radius: 10px;
-            color: white;
-            background: #24242a;
-            border: 1px solid #666;
-        }
-        `;
+        var css = [
+            '.player-panel {',
+            '  background: linear-gradient(',
+            '    180deg,',
+            '    rgba(8,10,16,.08),',
+            '    rgba(8,10,16,.88)',
+            '  ) !important;',
+            '  transition: opacity .22s ease, transform .22s ease;',
+            '}',
+
+            '.player-panel__button,',
+            '.player-panel__item,',
+            '.player-panel button {',
+            '  border-radius: 12px;',
+            '  transition: background .16s ease, transform .16s ease;',
+            '}',
+
+            '.player-panel__button:hover,',
+            '.player-panel__item:hover,',
+            '.player-panel__button.focus,',
+            '.player-panel__item.focus,',
+            '.player-panel__button:focus-visible,',
+            '.player-panel__item:focus-visible {',
+            '  background-color: rgba(255,255,255,.16) !important;',
+            '  outline: 2px solid rgba(255,255,255,.82);',
+            '  outline-offset: 2px;',
+            '}',
+
+            '.player-panel__timeline,',
+            '.player-panel__timeline-line {',
+            '  border-radius: 999px;',
+            '}',
+
+            '.player-panel__timeline-line {',
+            '  overflow: hidden;',
+            '}',
+
+            '.player-panel__volume,',
+            '.player-panel__pip {',
+            '  transition: opacity .16s ease;',
+            '}',
+
+            '.lmp-seek-toast {',
+            '  position: fixed;',
+            '  left: 50%;',
+            '  top: 50%;',
+            '  z-index: 100000;',
+            '  transform: translate(-50%, -50%);',
+            '  padding: 14px 22px;',
+            '  color: #fff;',
+            '  background: rgba(12,14,20,.82);',
+            '  border: 1px solid rgba(255,255,255,.18);',
+            '  border-radius: 16px;',
+            '  font: 600 20px/1.2 Arial,sans-serif;',
+            '  pointer-events: none;',
+            '  backdrop-filter: blur(12px);',
+            '  -webkit-backdrop-filter: blur(12px);',
+            '}'
+        ].join('\n');
 
         var style = document.createElement('style');
-        style.id = styleId;
+        style.id = cssId;
         style.textContent = css;
-        document.head.appendChild(style);
+
+        (document.head || document.documentElement)
+            .appendChild(style);
     }
 
-    function formatTime(seconds) {
-        if (!Number.isFinite(seconds)) return '00:00';
+    function notifySeek(text) {
+        var old = document.querySelector('.lmp-seek-toast');
 
-        seconds = Math.max(0, Math.floor(seconds));
+        if (old) old.remove();
 
-        var h = Math.floor(seconds / 3600);
-        var m = Math.floor((seconds % 3600) / 60);
-        var s = seconds % 60;
+        var toast = document.createElement('div');
+        toast.className = 'lmp-seek-toast';
+        toast.textContent = text;
 
-        return (h ? String(h).padStart(2, '0') + ':' : '') +
-            String(m).padStart(2, '0') + ':' +
-            String(s).padStart(2, '0');
+        document.body.appendChild(toast);
+
+        window.setTimeout(function () {
+            if (toast.parentNode) {
+                toast.parentNode.removeChild(toast);
+            }
+        }, 650);
     }
 
-    function seek(offset) {
-        if (!video || !Number.isFinite(video.duration)) return;
-
+    function getVideo() {
         try {
-            video.currentTime = Math.max(
-                0,
-                Math.min(video.duration, video.currentTime + offset)
-            );
+            if (
+                window.Lampa &&
+                Lampa.PlayerVideo &&
+                typeof Lampa.PlayerVideo.video === 'function'
+            ) {
+                return Lampa.PlayerVideo.video();
+            }
         } catch (e) {
-            console.warn('[LMP] Seek failed', e);
+            log('Cannot access PlayerVideo.video()', e);
         }
 
-        showControls();
+        return (
+            document.querySelector('.player-video__video') ||
+            document.querySelector('.player video') ||
+            document.querySelector('video')
+        );
     }
 
-    function showControls() {
-        if (!root) return;
-
-        root.classList.remove('lmp-hidden');
-        clearTimeout(hideTimer);
-
-        if (video && !video.paused) {
-            hideTimer = setTimeout(function () {
-                if (root) root.classList.add('lmp-hidden');
-            }, 3500);
-        }
-    }
-
-    function makeButton(label, action, title) {
-        var button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = label;
-        button.title = title || label;
-
-        button.addEventListener('click', function (event) {
-            event.stopPropagation();
-            action();
-        });
-
-        return button;
-    }
-
-    function makeSelect(label, tracks, current, onChange) {
-        var select = document.createElement('select');
-        select.setAttribute('aria-label', label);
-        select.appendChild(new Option(label, ''));
-
-        tracks.forEach(function (track, index) {
-            var option = new Option(track.label, String(index));
-            option.selected = index === current;
-            select.appendChild(option);
-        });
-
-        select.addEventListener('change', function () {
-            if (select.value !== '') onChange(Number(select.value));
-        });
-
-        return select;
-    }
-
-    function removeControls() {
-        clearTimeout(hideTimer);
-
-        if (root) root.remove();
-
-        root = null;
-        video = null;
-    }
-
-    function mountControls() {
-        removeControls();
-
-        // Стандартный HTML5 video, если он доступен в текущем плеере.
-        video = document.querySelector('.player video');
-
-        if (!video) video = document.querySelector('video');
+    function seekBy(seconds) {
+        var video = getVideo();
 
         if (!video) {
-            console.warn('[LMP] HTMLVideoElement not found');
+            log('Video element not found');
             return;
         }
 
-        addStyles();
+        var duration = Number(video.duration);
+        var current = Number(video.currentTime);
 
-        var host = video.parentElement;
-        if (!host) return;
+        if (!Number.isFinite(current)) current = 0;
 
-        if (getComputedStyle(host).position === 'static') {
-            host.style.position = 'relative';
+        try {
+            if (
+                window.Lampa &&
+                Lampa.PlayerVideo &&
+                typeof Lampa.PlayerVideo.to === 'function' &&
+                Number.isFinite(duration) &&
+                duration > 0
+            ) {
+                Lampa.PlayerVideo.to(
+                    Math.max(
+                        0,
+                        Math.min(duration, current + seconds)
+                    )
+                );
+            } else if (
+                Number.isFinite(duration) &&
+                duration > 0
+            ) {
+                video.currentTime = Math.max(
+                    0,
+                    Math.min(duration, current + seconds)
+                );
+            } else {
+                return;
+            }
+
+            notifySeek(
+                (seconds < 0 ? '−' : '+') +
+                Math.abs(seconds) +
+                ' сек'
+            );
+        } catch (e) {
+            log('Seek failed', e);
         }
+    }
 
-        root = document.createElement('div');
-        root.id = rootId;
+    function togglePlayback() {
+        try {
+            if (
+                window.Lampa &&
+                Lampa.PlayerVideo &&
+                typeof Lampa.PlayerVideo.playpause === 'function'
+            ) {
+                Lampa.PlayerVideo.playpause();
+                return;
+            }
 
-        var title = document.createElement('div');
-        title.className = 'lmp-title';
-        title.textContent =
-            (lastPlayerData && lastPlayerData.title) || 'Сейчас воспроизводится';
+            var video = getVideo();
 
-        var progress = document.createElement('div');
-        progress.className = 'lmp-progress';
-
-        var current = document.createElement('span');
-        var range = document.createElement('input');
-        range.type = 'range';
-        range.min = '0';
-        range.max = '1000';
-        range.value = '0';
-
-        var duration = document.createElement('span');
-
-        progress.appendChild(current);
-        progress.appendChild(range);
-        progress.appendChild(duration);
-
-        var row = document.createElement('div');
-        row.className = 'lmp-row';
-
-        row.appendChild(makeButton('−10 сек', function () {
-            seek(-10);
-        }));
-
-        row.appendChild(makeButton('⏯', function () {
             if (!video) return;
 
             if (video.paused) {
                 var result = video.play();
-                if (result && result.catch) result.catch(function () {});
+
+                if (result && typeof result.catch === 'function') {
+                    result.catch(function (error) {
+                        log('Playback rejected', error);
+                    });
+                }
             } else {
                 video.pause();
             }
-
-            showControls();
-        }, 'Пауза / воспроизведение'));
-
-        row.appendChild(makeButton('+10 сек', function () {
-            seek(10);
-        }));
-
-        var secondary = document.createElement('div');
-        secondary.className = 'lmp-row lmp-secondary';
-
-        var audioTracks = [];
-        var textTracks = [];
-
-        // audioTracks поддерживается не всеми браузерами и форматами.
-        try {
-            if (video.audioTracks) {
-                for (var i = 0; i < video.audioTracks.length; i++) {
-                    (function (track, index) {
-                        audioTracks.push({
-                            label: track.label ||
-                                track.language || ('Дорожка ' + (index + 1)),
-                            enabled: track.enabled
-                        });
-                    })(video.audioTracks[i], i);
-                }
-            }
-        } catch (e) {}
-
-        if (audioTracks.length) {
-            var activeAudio = audioTracks.findIndex(function (t) {
-                return t.enabled;
-            });
-
-            secondary.appendChild(makeSelect(
-                'Аудио',
-                audioTracks,
-                activeAudio,
-                function (index) {
-                    if (!video || !video.audioTracks) return;
-
-                    for (var i = 0; i < video.audioTracks.length; i++) {
-                        video.audioTracks[i].enabled = i === index;
-                    }
-                }
-            ));
-        } else {
-            secondary.appendChild(makeButton('Аудиодорожки', function () {
-                openLampaTracks('audio');
-            }));
+        } catch (e) {
+            log('Play/pause failed', e);
         }
-
-        try {
-            for (var j = 0; j < video.textTracks.length; j++) {
-                (function (track, index) {
-                    textTracks.push({
-                        label: track.label ||
-                            track.language || ('Субтитры ' + (index + 1)),
-                        mode: track.mode
-                    });
-                })(video.textTracks[j], j);
-            }
-        } catch (e) {}
-
-        if (textTracks.length) {
-            var options = [{
-                label: 'Выключены',
-                mode: 'disabled'
-            }].concat(textTracks);
-
-            var activeText = textTracks.findIndex(function (t) {
-                return t.mode === 'showing';
-            });
-
-            secondary.appendChild(makeSelect(
-                'Субтитры',
-                options,
-                activeText < 0 ? 0 : activeText + 1,
-                function (index) {
-                    if (!video) return;
-
-                    for (var i = 0; i < video.textTracks.length; i++) {
-                        video.textTracks[i].mode =
-                            index === 0 ? 'disabled' :
-                            (i === index - 1 ? 'showing' : 'disabled');
-                    }
-                }
-            ));
-        } else {
-            secondary.appendChild(makeButton('Субтитры', function () {
-                openLampaTracks('subs');
-            }));
-        }
-
-        root.appendChild(title);
-        root.appendChild(progress);
-        root.appendChild(row);
-        root.appendChild(secondary);
-
-        root.addEventListener('mousemove', showControls);
-        root.addEventListener('touchstart', showControls);
-
-        host.appendChild(root);
-
-        range.addEventListener('input', function () {
-            if (!video || !Number.isFinite(video.duration)) return;
-            video.currentTime = (Number(range.value) / 1000) * video.duration;
-            showControls();
-        });
-
-        function updateProgress() {
-            if (!video || !root || !root.isConnected) return;
-
-            current.textContent = formatTime(video.currentTime);
-            duration.textContent = formatTime(video.duration);
-
-            if (!range.matches(':active') && Number.isFinite(video.duration)) {
-                range.value = String(
-                    video.duration ? video.currentTime / video.duration * 1000 : 0
-                );
-            }
-        }
-
-        video.addEventListener('timeupdate', updateProgress);
-        video.addEventListener('durationchange', updateProgress);
-        video.addEventListener('play', showControls);
-        video.addEventListener('pause', showControls);
-
-        // Сохраняем функции для очистки при закрытии плеера.
-        root._lmpCleanup = function () {
-            video.removeEventListener('timeupdate', updateProgress);
-            video.removeEventListener('durationchange', updateProgress);
-            video.removeEventListener('play', showControls);
-            video.removeEventListener('pause', showControls);
-        };
-
-        updateProgress();
     }
 
-    function openLampaTracks(type) {
-        // Не подменяем внутреннее API Lampa догадками.
-        // Оставляем управление штатной панели доступным.
-        if (window.Lampa && Lampa.Noty) {
-            Lampa.Noty.show(
-                type === 'audio'
-                    ? 'Выбор аудио откройте в штатной панели Lampa'
-                    : 'Выбор субтитров откройте в штатной панели Lampa'
+    function seekToStart() {
+        try {
+            if (
+                window.Lampa &&
+                Lampa.PlayerVideo &&
+                typeof Lampa.PlayerVideo.to === 'function'
+            ) {
+                Lampa.PlayerVideo.to(0);
+                return;
+            }
+
+            var video = getVideo();
+
+            if (video) video.currentTime = 0;
+        } catch (e) {
+            log('Seek to start failed', e);
+        }
+    }
+
+    function onKeyDown(event) {
+        if (
+            !playerActive ||
+            event.defaultPrevented ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+        ) {
+            return;
+        }
+
+        var target = event.target;
+
+        if (
+            target &&
+            (
+                target.isContentEditable ||
+                /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(
+                    target.tagName
+                )
+            )
+        ) {
+            return;
+        }
+
+        // Не перехватываем клавиши в открытых диалогах Lampa.
+        var modal = document.querySelector(
+            '.modal, .selectbox, .activity__loader, .keyboard'
+        );
+
+        if (modal && !modal.classList.contains('hide')) {
+            return;
+        }
+
+        var handled = true;
+
+        switch (event.key) {
+            case 'ArrowLeft':
+                seekBy(-10);
+                break;
+
+            case 'ArrowRight':
+                seekBy(10);
+                break;
+
+            case ' ':
+            case 'k':
+            case 'K':
+                togglePlayback();
+                break;
+
+            case 'Home':
+                seekToStart();
+                break;
+
+            default:
+                handled = false;
+        }
+
+        if (handled) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }
+
+    function onPlayerStart(data) {
+        playerActive = true;
+
+        addStyles();
+
+        if (keyHandler) {
+            document.removeEventListener(
+                'keydown',
+                keyHandler,
+                true
+            );
+        }
+
+        keyHandler = onKeyDown;
+
+        document.addEventListener(
+            'keydown',
+            keyHandler,
+            true
+        );
+
+        log(
+            'Player started',
+            data && data.title ? data.title : ''
+        );
+    }
+
+    function onPlayerDestroy() {
+        playerActive = false;
+
+        if (keyHandler) {
+            document.removeEventListener(
+                'keydown',
+                keyHandler,
+                true
+            );
+
+            keyHandler = null;
+        }
+
+        var toast = document.querySelector('.lmp-seek-toast');
+
+        if (toast) toast.remove();
+    }
+
+    function init() {
+        if (started) return;
+
+        if (
+            !window.Lampa ||
+            !Lampa.Player ||
+            !Lampa.Player.listener
+        ) {
+            log('Lampa Player API not available yet');
+            return;
+        }
+
+        started = true;
+
+        addStyles();
+
+        Lampa.Player.listener.follow(
+            'start',
+            onPlayerStart
+        );
+
+        Lampa.Player.listener.follow(
+            'destroy',
+            onPlayerDestroy
+        );
+
+        log('Plugin initialized');
+    }
+
+    function boot() {
+        if (window.appready) {
+            init();
+            return;
+        }
+
+        if (
+            window.Lampa &&
+            Lampa.Listener &&
+            typeof Lampa.Listener.follow === 'function'
+        ) {
+            Lampa.Listener.follow('app', function (event) {
+                if (event && event.type === 'ready') {
+                    init();
+                }
+            });
+        } else {
+            document.addEventListener(
+                'lampa-ready',
+                init,
+                { once: true }
             );
         }
     }
 
-    function cleanup() {
-        if (root && root._lmpCleanup) root._lmpCleanup();
-        removeControls();
-    }
-
-    function init() {
-        if (!window.Lampa || !Lampa.Player || !Lampa.Player.listener) {
-            console.warn('[LMP] Player API not available');
-            return;
-        }
-
-        Lampa.Player.listener.follow('start', function (data) {
-            lastPlayerData = data || {};
-
-            // В некоторых сборках DOM появляется не сразу.
-            setTimeout(mountControls, 300);
-        });
-
-        Lampa.Player.listener.follow('destroy', cleanup);
-    }
-
-    if (window.appready) {
-        init();
-    } else if (window.Lampa && Lampa.Listener) {
-        Lampa.Listener.follow('app', function (event) {
-            if (event.type === 'ready') init();
-        });
-    }
+    boot();
 })();
