@@ -11,29 +11,10 @@
     }
 
     function makeCard(item) {
-        // Приоритет источников изображения:
-        // 1. Готовый URL в item.poster (абсолютный адрес)
-        // 2. Готовый URL в item.img
-        // 3. Относительный путь item.poster_path → преобразуем через Lampa.Api.img()
-
-        if (item.poster_path && !item.poster && !item.img) {
-            var posterUrl = Lampa.Api.img(item.poster_path);
-            if (posterUrl) {
-                item.poster = posterUrl;
-            }
-        }
-
-        // То же для backdrop (широкий фон карточки)
-        if (item.backdrop_path && !item.backdrop) {
-            var backdropUrl = Lampa.Api.img(item.backdrop_path, 'w780');
-            if (backdropUrl) {
-                item.backdrop = backdropUrl;
-            }
-        }
-
-        console.log('[Сводка] makeCard:', item.title || item.name,
-                    '| poster:', item.poster || '(нет)',
-                    '| img:', item.img || '(нет)',
+        // НЕ модифицируем item — передаём как есть
+        // Шаблон card сам обработает poster_path через внутренний механизм Lampa
+        
+        console.log('[Сводка] makeCard:', item.title || item.name, 
                     '| poster_path:', item.poster_path || '(нет)');
 
         var card = Lampa.Template.get('card', item);
