@@ -11,6 +11,16 @@
     }
 
     function makeCard(item) {
+        // Добавляем полный URL постера, если его нет
+        if (item.poster_path && !item.poster) {
+            item.poster = Lampa.Api.img(item.poster_path);
+        }
+
+        // Также добавляем backdrop для широких карточек
+        if (item.backdrop_path && !item.backdrop) {
+            item.backdrop = Lampa.Api.img(item.backdrop_path, 'w780');
+        }
+
         var card = Lampa.Template.get('card', item);
 
         if (Lampa.Favorite && typeof Lampa.Favorite.init === 'function') {
@@ -48,11 +58,9 @@
             return new Promise(function (resolve, reject) {
                 Lampa.Api.main({ page: 1 }, function (data) {
                     console.log('[Сводка] Данные получены:', data);
-                    console.log('[Сводка] Тип данных:', Array.isArray(data) ? 'массив' : typeof data);
 
                     body.empty();
 
-                    // data — это массив категорий [{title, results}, ...]
                     var categories = Array.isArray(data) ? data : (data.results || []);
                     console.log('[Сводка] Количество категорий:', categories.length);
 
