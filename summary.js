@@ -209,7 +209,9 @@
     function addStyles() {
         var oldStyle = document.getElementById(STYLE_ID);
 
-        if (oldStyle) oldStyle.parentNode.removeChild(oldStyle);
+        if (oldStyle && oldStyle.parentNode) {
+            oldStyle.parentNode.removeChild(oldStyle);
+        }
 
         var css = [
             '.ysv3-page{',
@@ -223,9 +225,9 @@
             '.ysv3-subheading{opacity:.65;margin-top:5px;}',
 
             '.ysv3-section{',
-                'width:100%;max-width:100%;min-width:0;',
-                'margin:20px 0 30px;',
-                'box-sizing:border-box;overflow:hidden;',
+                'display:block;width:100%;max-width:100%;min-width:0;',
+                'margin:20px 0 30px;box-sizing:border-box;',
+                'overflow:hidden;',
             '}',
 
             '.ysv3-section-title{',
@@ -262,13 +264,13 @@
             '}',
 
             '.ysv3-poster img{',
-                'position:absolute;inset:0;',
+                'position:absolute;top:0;left:0;',
                 'display:block;width:100%;height:100%;',
                 'object-fit:cover;',
             '}',
 
             '.ysv3-poster-placeholder{',
-                'position:absolute;inset:0;',
+                'position:absolute;top:0;left:0;right:0;bottom:0;',
                 'display:flex;align-items:center;',
                 'justify-content:center;text-align:center;',
                 'padding:8px;font-size:12px;opacity:.65;',
@@ -333,245 +335,4 @@
 
             '@media(max-width:700px){',
                 '.ysv3-page{padding-top:16px;}',
-                '.ysv3-header{padding-left:16px;padding-right:16px;}',
-                '.ysv3-heading{font-size:1.8em;}',
-                '.ysv3-row{padding-left:16px;padding-right:16px;gap:12px;}',
-                '.ysv3-section-title,.ysv3-empty,.ysv3-error{',
-                    'padding-left:16px;padding-right:16px;',
-                '}',
-                '.ysv3-card{',
-                    'flex:0 0 330px;width:330px;',
-                    'min-width:330px;max-width:330px;',
-                '}',
-            '}'
-        ].join('');
-
-        var style = document.createElement('style');
-        style.id = STYLE_ID;
-        style.type = 'text/css';
-        style.appendChild(document.createTextNode(css));
-        (document.head || document.documentElement).appendChild(style);
-    }
-
-    function makeCard(card, status) {
-        var title = cardTitle(card);
-        var image = cardImage(card);
-        var year = cardYear(card);
-        var genres = cardGenres(card);
-        var description = cardDescription(card);
-        var rating = cardRating(card);
-        var episode = episodeInfo(card);
-        var meta = [];
-
-        if (year) meta.push(year);
-        if (genres) meta.push(genres);
-
-        var item = $(
-            '<div class="ysv3-card selector">' +
-                '<div class="ysv3-poster">' +
-                    '<div class="ysv3-poster-placeholder">' +
-                        esc(title) +
-                    '</div>' +
-                '</div>' +
-                '<div class="ysv3-info">' +
-                    '<div class="ysv3-title">' + esc(title) + '</div>' +
-                    (meta.length ?
-                        '<div class="ysv3-meta">' +
-                            esc(meta.join(' · ')) +
-                        '</div>' : '') +
-                    (description ?
-                        '<div class="ysv3-description">' +
-                            esc(description) +
-                        '</div>' : '') +
-                '</div>' +
-            '</div>'
-        );
-
-        var poster = item.find('.ysv3-poster');
-        var placeholder = poster.find('.ysv3-poster-placeholder');
-
-        if (image) {
-            var img = $('<img loading="lazy">');
-            img.attr('src', image);
-            img.attr('alt', title);
-
-            img.on('load', function () {
-                placeholder.hide();
-            });
-
-            img.on('error', function () {
-                img.remove();
-                placeholder.show();
-            });
-
-            placeholder.hide();
-            poster.prepend(img);
-        }
-
-        if (status) {
-            poster.append(
-                $('<div class="ysv3-status"></div>').text(status)
-            );
-        }
-
-        if (episode) {
-            poster.append(
-                $('<div class="ysv3-episode"></div>').text(episode)
-            );
-        }
-
-        if (rating) {
-            poster.append(
-                $('<div class="ysv3-rating"></div>').text('★ ' + rating)
-            );
-        }
-
-        function openCard() {
-            if (window.Lampa && Lampa.Router && Lampa.Router.call) {
-                Lampa.Router.call('full', card);
-            }
-        }
-
-        item.on('hover:enter', openCard);
-        item.on('click', openCard);
-
-        return item;
-    }
-
-    function renderSection(parent, title, cards, status) {
-        if (!cards || !cards.length) return;
-
-        var section = $('<section class="ysv3-section"></section>');
-        section.append(
-            $('<div class="ysv3-section-title"></div>').text(title)
-        );
-
-        var row = $('<div class="ysv3-row"></div>');
-
-        cards.forEach(function (card) {
-            row.append(makeCard(card, status || ''));
-        });
-
-        section.append(row);
-        parent.append(section);
-    }
-
-    function SummaryScreen() {
-        var html = $(
-            '<div class="ysv3-page">' +
-                '<div class="ysv3-header">' +
-                    '<div class="ysv3-heading">Сводка</div>' +
-                    '<div class="ysv3-subheading">Твои фильмы и сериалы</div>' +
-                '</div>' +
-                '<div class="ysv3-content"></div>' +
-            '</div>'
-        );
-
-        function refresh() {
-            var content = html.find('.ysv3-content');
-            content.empty();
-
-            if (!window.Lampa || !Lampa.Favorite ||
-                typeof Lampa.Favorite.get !== 'function') {
-                content.append(
-                    $('<div class="ysv3-error"></div>').text(
-                        'В этой сборке Lampa недоступен API закладок.'
-                    )
-                );
-                return;
-            }
-
-            var watching = uniqueCards(
-                favoriteList('wath').concat(favoriteList('cont'))
-            );
-            var viewed = uniqueCards(
-                favoriteList('view').concat(favoriteList('viewed'))
-            );
-            var favorites = uniqueCards(favoriteList('like'));
-            var planned = uniqueCards(favoriteList('book'));
-            var history = uniqueCards(favoriteList('hist'));
-
-            renderSection(content, 'Смотрю', watching, 'Смотрю');
-            renderSection(content, 'Просмотрено', viewed, 'Просмотрен');
-            renderSection(content, 'Избранное', favorites, '');
-            renderSection(content, 'Буду смотреть', planned, '');
-            renderSection(content, 'История', history, '');
-
-            if (!content.children().length) {
-                content.append(
-                    $('<div class="ysv3-empty"></div>').text(
-                        'В списках пока нет карточек.'
-                    )
-                );
-            }
-        }
-
-        this.create = function () {
-            addStyles();
-            refresh();
-            return this.render();
-        };
-
-        this.start = function () {
-            refresh();
-        };
-
-        this.stop = function () {};
-
-        this.render = function () {
-            return html;
-        };
-
-        this.destroy = function () {
-            html.remove();
-        };
-    }
-
-    function openSummary() {
-        Lampa.Activity.push({
-            url: '',
-            title: MENU_TITLE,
-            component: COMPONENT,
-            page: 1
-        });
-    }
-
-    function init() {
-        if (!window.Lampa || !Lampa.Component ||
-            !Lampa.Activity || !Lampa.Menu) return;
-
-        addStyles();
-
-        try {
-            Lampa.Component.add(COMPONENT, SummaryScreen);
-        } catch (e) {}
-
-        if (!window[PLUGIN_KEY + '_menu_added'] &&
-            typeof Lampa.Menu.addButton === 'function') {
-            window[PLUGIN_KEY + '_menu_added'] = true;
-            Lampa.Menu.addButton('view_module', MENU_TITLE, openSummary);
-        }
-    }
-
-    if (window.appready) {
-        init();
-    } else if (window.Lampa && Lampa.Listener &&
-        typeof Lampa.Listener.follow === 'function') {
-        Lampa.Listener.follow('app', function (event) {
-            if (event.type === 'ready') init();
-        });
-    } else {
-        var attempts = 0;
-        var wait = setInterval(function () {
-            attempts++;
-
-            if (window.Lampa && window.appready) {
-                clearInterval(wait);
-                init();
-            }
-
-            if (attempts >= 40) clearInterval(wait);
-        }, 500);
-    }
-})();
-```
+                '.ysv3
