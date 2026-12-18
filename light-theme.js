@@ -19,29 +19,37 @@
             '  color: #20232b !important;',
             '}',
 
-            /* Левое меню: фон в тон экрану */
+            /* Левое меню */
             '.menu, .menu__list, .menu__body,',
-            '.menu__content, .menu__layer,',
-            '.menu__left, .menu__right {',
+            '.menu__content, .menu__layer, .menu__left {',
             '  background: #f3f5f9 !important;',
             '  background-color: #f3f5f9 !important;',
             '  color: #303746 !important;',
             '  box-shadow: none !important;',
             '}',
 
-            /* Убираем белые подложки у пунктов */
+            /* Правое меню — темнее основного фона */
+            '.right-menu, .menu--right, .menu__right,',
+            '.modal__right, .settings__right {',
+            '  background: #e7ebf2 !important;',
+            '  background-color: #e7ebf2 !important;',
+            '  color: #303746 !important;',
+            '  box-shadow: none !important;',
+            '}',
+
+            /* Убираем белые подложки у пунктов левого меню */
             '.menu__item, .menu__item > div {',
             '  background-color: transparent !important;',
             '  color: #303746 !important;',
             '}',
 
-            /* Текст пунктов меню */
+            /* Текст левого меню */
             '.menu__item span, .menu__item i,',
             '.menu__item b, .menu__item strong {',
             '  color: #303746 !important;',
             '}',
 
-            /* Иконки меню */
+            /* Иконки левого меню */
             '.menu__item svg, .menu__item svg path,',
             '.menu__item svg circle, .menu__item svg rect,',
             '.menu__item svg polygon, .menu__item svg line,',
@@ -51,7 +59,7 @@
             '  stroke: currentColor !important;',
             '}',
 
-            /* Активный пункт меню */
+            /* Активный пункт левого меню */
             '.menu__item.focus, .menu__item.hover,',
             '.menu__item.traverse {',
             '  background: #e1e9f5 !important;',
@@ -65,6 +73,21 @@
             '.menu__item.focus svg, .menu__item.hover svg,',
             '.menu__item.focus svg path, .menu__item.hover svg path {',
             '  color: #145fc0 !important;',
+            '  fill: currentColor !important;',
+            '  stroke: currentColor !important;',
+            '}',
+
+            /* Текст и иконки правого меню */
+            '.right-menu span, .menu--right span,',
+            '.menu__right span, .right-menu i,',
+            '.menu--right i, .menu__right i,',
+            '.right-menu svg, .menu--right svg,',
+            '.menu__right svg {',
+            '  color: #303746 !important;',
+            '}',
+
+            '.right-menu svg path, .menu--right svg path,',
+            '.menu__right svg path {',
             '  fill: currentColor !important;',
             '  stroke: currentColor !important;',
             '}',
@@ -97,7 +120,7 @@
             '  outline-offset: 2px;',
             '}',
 
-            /* Настройки и окна */
+            /* Настройки и диалоговые окна */
             '.settings, .settings__content,',
             '.settings__body, .modal, .modal__content,',
             '.selectbox, .selectbox__content {',
