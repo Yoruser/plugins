@@ -13,7 +13,7 @@
         }
 
         var css = [
-            /* Основной фон приложения */
+            /* Основной экран */
             'html, body, #app {',
             '  background: #f3f5f9 !important;',
             '  color: #20232b !important;',
@@ -28,7 +28,7 @@
             '  box-shadow: none !important;',
             '}',
 
-            /* Правое меню — темнее основного фона */
+            /* Правое меню */
             '.right-menu, .menu--right, .menu__right,',
             '.modal__right, .settings__right {',
             '  background: #e7ebf2 !important;',
@@ -37,13 +37,12 @@
             '  box-shadow: none !important;',
             '}',
 
-            /* Убираем белые подложки у пунктов левого меню */
+            /* Пункты левого меню */
             '.menu__item, .menu__item > div {',
             '  background-color: transparent !important;',
             '  color: #303746 !important;',
             '}',
 
-            /* Текст левого меню */
             '.menu__item span, .menu__item i,',
             '.menu__item b, .menu__item strong {',
             '  color: #303746 !important;',
@@ -59,7 +58,7 @@
             '  stroke: currentColor !important;',
             '}',
 
-            /* Активный пункт левого меню */
+            /* Активный пункт меню */
             '.menu__item.focus, .menu__item.hover,',
             '.menu__item.traverse {',
             '  background: #e1e9f5 !important;',
@@ -77,17 +76,41 @@
             '  stroke: currentColor !important;',
             '}',
 
-            /* Текст и иконки правого меню */
-            '.right-menu span, .menu--right span,',
-            '.menu__right span, .right-menu i,',
-            '.menu--right i, .menu__right i,',
-            '.right-menu svg, .menu--right svg,',
-            '.menu__right svg {',
+            /* ПАНЕЛЬ НАСТРОЕК — светлый фон */
+            '.settings, .settings__content, .settings__body,',
+            '.settings__window, .settings__layer, .settings__panel,',
+            '.settings__left, .settings__right,',
+            '.settings .scroll, .settings .scroll__body,',
+            '.settings .scroll__content, .settings .selector,',
+            '.settings .settings-param, .settings .settings-folder,',
+            '.settings .settings-param__body, .settings .settings-folder__body {',
+            '  background: #e7ebf2 !important;',
+            '  background-color: #e7ebf2 !important;',
+            '  color: #303746 !important;',
+            '  box-shadow: none !important;',
+            '}',
+
+            /* Общие панели и диалоговые окна */
+            '.modal, .modal__content, .modal__body,',
+            '.selectbox, .selectbox__content,',
+            '.selectbox__body, .activity__body {',
+            '  background-color: #e7ebf2 !important;',
             '  color: #303746 !important;',
             '}',
 
-            '.right-menu svg path, .menu--right svg path,',
-            '.menu__right svg path {',
+            /* Текст настроек */
+            '.settings__title, .settings__head,',
+            '.settings-param__name, .settings-param__value,',
+            '.settings-param__descr, .settings-folder__title,',
+            '.settings-folder, .selectbox__item {',
+            '  color: #303746 !important;',
+            '}',
+
+            /* Иконки настроек */
+            '.settings svg, .settings svg path,',
+            '.settings svg circle, .settings svg rect,',
+            '.settings i, .settings .icon {',
+            '  color: #303746 !important;',
             '  fill: currentColor !important;',
             '  stroke: currentColor !important;',
             '}',
@@ -103,13 +126,14 @@
             '  stroke: currentColor !important;',
             '}',
 
-            /* Заголовки и карточки */
+            /* Заголовки разделов */
             '.items-line__head, .items-line__title,',
             '.card__title, .full-start__title,',
             '.settings-param__name, .settings-param__descr {',
             '  color: #20232b !important;',
             '}',
 
+            /* Карточки */
             '.card__view {',
             '  border-radius: 9px;',
             '  overflow: hidden;',
@@ -118,17 +142,6 @@
             '.card.focus .card__view {',
             '  outline: 3px solid #2687ed;',
             '  outline-offset: 2px;',
-            '}',
-
-            /* Настройки и диалоговые окна */
-            '.settings, .settings__content,',
-            '.settings__body, .modal, .modal__content,',
-            '.selectbox, .selectbox__content {',
-            '  color: #20232b;',
-            '}',
-
-            '.settings-param, .selectbox__item {',
-            '  color: #303746;',
             '}',
 
             /* Поля ввода */
@@ -140,7 +153,7 @@
 
             /* Разделители */
             'hr, .divider {',
-            '  border-color: #e1e5ec !important;',
+            '  border-color: #d5dbe5 !important;',
             '}'
         ].join('\n');
 
