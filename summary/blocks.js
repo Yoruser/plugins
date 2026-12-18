@@ -17,7 +17,6 @@
             Lampa.Favorite.init(item, card);
         }
 
-        // Запоминаем последнюю сфокусированную карточку
         card.on('hover:focus', function () {
             window.__yoruser_summary_last = card[0];
         });
@@ -44,20 +43,30 @@
 
     window.YoruserSummaryBlocks = {
         render: function (body) {
+            console.log('[Сводка] Начинаем загрузку блоков...');
+            console.log('[Сводка] Lampa.Api:', !!Lampa.Api);
+            console.log('[Сводка] Lampa.Api.main:', typeof Lampa.Api.main);
+
             return new Promise(function (resolve, reject) {
-                // Используем тот же API, что и главная страница Lampa
                 Lampa.Api.main({ page: 1 }, function (data) {
+                    console.log('[Сводка] Данные получены:', data);
+                    console.log('[Сводка] data.results:', data.results);
+                    console.log('[Сводка] Количество категорий:', (data.results || []).length);
+
                     body.empty();
 
-                    // data.results — массив категорий: [{title: "...", results: [...]}]
-                    (data.results || []).forEach(function (cat) {
+                    var categories = data.results || [];
+                    categories.forEach(function (cat, index) {
+                        console.log('[Сводка] Категория ' + index + ':', cat.title, 'элементов:', (cat.results || cat.items || []).length);
                         var line = makeLine(cat.title);
                         fill(line, cat.results || cat.items || []);
                         body.append(line);
                     });
 
+                    console.log('[Сводка] Загрузка завершена, категорий отображено:', categories.length);
                     resolve();
-                }, function () {
+                }, function (error) {
+                    console.error('[Сводка] Ошибка загрузки:', error);
                     body.empty();
                     body.append('<div class="yoruser-summary-empty">Не удалось загрузить данные</div>');
                     reject();
