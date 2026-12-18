@@ -11,15 +11,30 @@
     }
 
     function makeCard(item) {
-        // Добавляем полный URL постера, если его нет
-        if (item.poster_path && !item.poster) {
-            item.poster = Lampa.Api.img(item.poster_path);
+        // Приоритет источников изображения:
+        // 1. Готовый URL в item.poster (абсолютный адрес)
+        // 2. Готовый URL в item.img
+        // 3. Относительный путь item.poster_path → преобразуем через Lampa.Api.img()
+
+        if (item.poster_path && !item.poster && !item.img) {
+            var posterUrl = Lampa.Api.img(item.poster_path);
+            if (posterUrl) {
+                item.poster = posterUrl;
+            }
         }
 
-        // Также добавляем backdrop для широких карточек
+        // То же для backdrop (широкий фон карточки)
         if (item.backdrop_path && !item.backdrop) {
-            item.backdrop = Lampa.Api.img(item.backdrop_path, 'w780');
+            var backdropUrl = Lampa.Api.img(item.backdrop_path, 'w780');
+            if (backdropUrl) {
+                item.backdrop = backdropUrl;
+            }
         }
+
+        console.log('[Сводка] makeCard:', item.title || item.name,
+                    '| poster:', item.poster || '(нет)',
+                    '| img:', item.img || '(нет)',
+                    '| poster_path:', item.poster_path || '(нет)');
 
         var card = Lampa.Template.get('card', item);
 
@@ -65,7 +80,8 @@
                     console.log('[Сводка] Количество категорий:', categories.length);
 
                     categories.forEach(function (cat, index) {
-                        console.log('[Сводка] Категория ' + index + ':', cat.title, 'элементов:', (cat.results || cat.items || []).length);
+                        console.log('[Сводка] Категория ' + index + ':', cat.title,
+                                  'элементов:', (cat.results || cat.items || []).length);
                         var line = makeLine(cat.title);
                         fill(line, cat.results || cat.items || []);
                         body.append(line);
