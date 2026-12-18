@@ -10,46 +10,64 @@
         );
     }
 
-    function makeCard(item) {
-        // Пропускаем элементы без id или poster_path
-        if (!item || !item.id || !item.poster_path) {
-            console.log('[Сводка] Пропуск элемента:', item.title || item.name || '(без названия)');
-            return;
-        }
+    // Основной путь — через Lampa.Card (тот же механизм, что на главной)
+    function makeCardViaLampa(item) {
+        var cardObj = new Lampa.Card(item, {});
 
-        // Добавляем source, как это делает Utils.addSource() на основной странице
-        if (!item.source) {
-            item.source = 'tmdb';
-        }
-
-        console.log('[Сводка] makeCard:', item.title || item.name, '| poster_path:', item.poster_path);
-
-        var card = Lampa.Template.get('card', item);
-
-        if (Lampa.Favorite && typeof Lampa.Favorite.init === 'function') {
-            Lampa.Favorite.init(item, card);
-        }
-
-        card.on('hover:focus', function () {
-            window.__yoruser_summary_last = card[0];
-        });
-
-        card.on('hover:enter', function () {
+        cardObj.onEnter = function (cardEl, data) {
             Lampa.Activity.push({
                 component: 'full',
-                id: item.id,
-                method: item.name ? 'tv' : 'movie',
-                card: item
+                id: data.id,
+                method: data.name ? 'tv' : 'movie',
+                card: data
+            });
+        };
+
+        cardObj.onFocus = function (cardEl) {
+            window.__yoruser_summary_last = cardEl;
+        };
+
+        cardObj.create();          // build() + image() + слушатели hover/visible
+        return cardObj.render(true); // DOM-элемент карточки
+    }
+
+    // Fallback — если Lampa.Card недоступен: Template + ручной img.src
+    function makeCardFallback(item) {
+        item.release_year = ((item.release_date || item.first_air_date || '0000') + '').slice(0, 4);
+
+        var card = Lampa.Template.get('card', item);
+        var img = card.find('.card__img')[0] || card.find('img')[0];
+
+        if (img && item.poster_path) {
+            img.onerror = function () { img.src = './img/img_broken.svg'; };
+            img.src = Lampa.Api.img(item.poster_path);
+        }
+
+        card.on('hover:focus', function () { window.__yoruser_summary_last = card[0]; });
+        card.on('hover:enter', function () {
+            Lampa.Activity.push({
+                component: 'full', id: item.id,
+                method: item.name ? 'tv' : 'movie', card: item
             });
         });
 
         return card;
     }
 
+    function makeCard(item) {
+        if (!item || !item.id || (!item.poster_path && !item.img && !item.poster)) return null;
+
+        try {
+            if (Lampa.Card) return makeCardViaLampa(item);
+        } catch (e) {
+            console.warn('[Сводка] Lampa.Card не сработал, fallback:', e.message);
+        }
+        return makeCardFallback(item);
+    }
+
     function fill(line, items) {
         var wrap = line.find('.yoruser-summary-line__cards');
         (items || []).forEach(function (item) {
-            if (!item || !item.id) return;
             var card = makeCard(item);
             if (card) wrap.append(card);
         });
@@ -61,35 +79,32 @@
 
             return new Promise(function (resolve, reject) {
                 Lampa.Api.main({ page: 1 }, function (data) {
-                    console.log('[Сводка] Данные получены:', data);
-
                     body.empty();
 
                     var categories = Array.isArray(data) ? data : (data.results || []);
-                    console.log('[Сводка] Количество категорий:', categories.length);
+                    console.log('[Сводка] Категорий:', categories.length);
 
-                    categories.forEach(function (cat, index) {
-                        var items = cat.results || cat.items || [];
-                        console.log('[Сводка] Категория ' + index + ':', cat.title, 'элементов:', items.length);
-                        
-                        // Пропускаем категории без элементов или без poster_path
-                        var validItems = items.filter(function(item) {
-                            return item && item.id && item.poster_path;
+                    categories.forEach(function (cat) {
+                        var items = (cat.results || cat.items || []).filter(function (it) {
+                            return it && it.id && (it.poster_path || it.img || it.poster);
                         });
-                        
-                        if (validItems.length > 0) {
-                            var line = makeLine(cat.title);
-                            fill(line, validItems);
-                            body.append(line);
-                        } else {
-                            console.log('[Сводка] Категория "' + cat.title + '" пропущена (нет валидных элементов)');
-                        }
+                        if (!items.length) return;
+
+                        var line = makeLine(cat.title);
+                        fill(line, items);
+                        body.append(line);
                     });
 
-                    console.log('[Сводка] Загрузка завершена');
+                    // КЛЮЧЕВОЙ ШАГ: запустить ленивую загрузку постеров,
+                    // как это делает Line/Main на главной странице
+                    if (Lampa.Layer && Lampa.Layer.visible) {
+                        Lampa.Layer.visible(body[0]);
+                    }
+
+                    console.log('[Сводка] Готово, постеры запрошены через Layer.visible');
                     resolve();
                 }, function (error) {
-                    console.error('[Сводка] Ошибка загрузки:', error);
+                    console.error('[Сводка] Ошибка:', error);
                     body.empty();
                     body.append('<div class="yoruser-summary-empty">Не удалось загрузить данные</div>');
                     reject();
