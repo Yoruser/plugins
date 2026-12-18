@@ -2,53 +2,44 @@
 (function () {
     'use strict';
 
-    if (window.yoruser_light_theme) return;
-    window.yoruser_light_theme = true;
+    var STYLE_ID = 'yoruser-light-theme-css';
 
     function applyTheme() {
-        var oldStyle = document.getElementById('yoruser-light-theme-css');
+        var oldStyle = document.getElementById(STYLE_ID);
 
-        if (oldStyle) {
+        if (oldStyle && oldStyle.parentNode) {
             oldStyle.parentNode.removeChild(oldStyle);
         }
 
         var css = [
-            /* Основной экран */
+            /* Базовый фон приложения */
             'html, body, #app {',
-            '  background: #f3f5f9 !important;',
-            '  color: #20232b !important;',
-            '}',
-
-            /* Левое меню */
-            '.menu, .menu__list, .menu__body,',
-            '.menu__content, .menu__layer, .menu__left {',
-            '  background: #f3f5f9 !important;',
             '  background-color: #f3f5f9 !important;',
             '  color: #303746 !important;',
-            '  box-shadow: none !important;',
             '}',
 
-            /* Правое меню */
-            '.right-menu, .menu--right, .menu__right,',
-            '.modal__right, .settings__right {',
-            '  background: #e7ebf2 !important;',
-            '  background-color: #e7ebf2 !important;',
-            '  color: #303746 !important;',
-            '  box-shadow: none !important;',
+            /* Основной текст */
+            'body, #app,',
+            '.items-line__head, .items-line__title,',
+            '.card__title, .full-start__title,',
+            '.settings-param__name, .settings-param__descr {',
+            '  color: #303746;',
             '}',
 
-            /* Пункты левого меню */
-            '.menu__item, .menu__item > div {',
+            /* Левое меню: не создаём отдельный фон */
+            '.menu, .menu__list, .menu__body,',
+            '.menu__content, .menu__layer, .menu__left {',
             '  background-color: transparent !important;',
             '  color: #303746 !important;',
             '}',
 
-            '.menu__item span, .menu__item i,',
-            '.menu__item b, .menu__item strong {',
+            /* Текст и иконки меню */
+            '.menu__item, .menu__item span,',
+            '.menu__item i, .menu__item b,',
+            '.menu__item strong {',
             '  color: #303746 !important;',
             '}',
 
-            /* Иконки левого меню */
             '.menu__item svg, .menu__item svg path,',
             '.menu__item svg circle, .menu__item svg rect,',
             '.menu__item svg polygon, .menu__item svg line,',
@@ -58,59 +49,18 @@
             '  stroke: currentColor !important;',
             '}',
 
-            /* Активный пункт меню */
+            /* Выбранный пункт меню */
             '.menu__item.focus, .menu__item.hover,',
             '.menu__item.traverse {',
-            '  background: #e1e9f5 !important;',
             '  background-color: #e1e9f5 !important;',
             '  color: #145fc0 !important;',
             '  border-radius: 8px;',
             '}',
 
             '.menu__item.focus span, .menu__item.hover span,',
-            '.menu__item.focus i, .menu__item.hover i,',
             '.menu__item.focus svg, .menu__item.hover svg,',
             '.menu__item.focus svg path, .menu__item.hover svg path {',
             '  color: #145fc0 !important;',
-            '  fill: currentColor !important;',
-            '  stroke: currentColor !important;',
-            '}',
-
-            /* ПАНЕЛЬ НАСТРОЕК — светлый фон */
-            '.settings, .settings__content, .settings__body,',
-            '.settings__window, .settings__layer, .settings__panel,',
-            '.settings__left, .settings__right,',
-            '.settings .scroll, .settings .scroll__body,',
-            '.settings .scroll__content, .settings .selector,',
-            '.settings .settings-param, .settings .settings-folder,',
-            '.settings .settings-param__body, .settings .settings-folder__body {',
-            '  background: #e7ebf2 !important;',
-            '  background-color: #e7ebf2 !important;',
-            '  color: #303746 !important;',
-            '  box-shadow: none !important;',
-            '}',
-
-            /* Общие панели и диалоговые окна */
-            '.modal, .modal__content, .modal__body,',
-            '.selectbox, .selectbox__content,',
-            '.selectbox__body, .activity__body {',
-            '  background-color: #e7ebf2 !important;',
-            '  color: #303746 !important;',
-            '}',
-
-            /* Текст настроек */
-            '.settings__title, .settings__head,',
-            '.settings-param__name, .settings-param__value,',
-            '.settings-param__descr, .settings-folder__title,',
-            '.settings-folder, .selectbox__item {',
-            '  color: #303746 !important;',
-            '}',
-
-            /* Иконки настроек */
-            '.settings svg, .settings svg path,',
-            '.settings svg circle, .settings svg rect,',
-            '.settings i, .settings .icon {',
-            '  color: #303746 !important;',
             '  fill: currentColor !important;',
             '  stroke: currentColor !important;',
             '}',
@@ -126,42 +76,49 @@
             '  stroke: currentColor !important;',
             '}',
 
-            /* Заголовки разделов */
-            '.items-line__head, .items-line__title,',
-            '.card__title, .full-start__title,',
-            '.settings-param__name, .settings-param__descr {',
+            /* Поиск */
+            '.search, .search__body, .search__content {',
+            '  color: #303746 !important;',
+            '}',
+
+            '.search input, .search textarea,',
+            'input[name="search"], input[type="search"] {',
+            '  background-color: #ffffff !important;',
             '  color: #20232b !important;',
+            '  border: 1px solid #cbd3df !important;',
             '}',
 
-            /* Карточки */
-            '.card__view {',
-            '  border-radius: 9px;',
-            '  overflow: hidden;',
+            'input::placeholder, textarea::placeholder {',
+            '  color: #737d8d !important;',
             '}',
 
+            /* Текст настроек без изменения фона и размеров панелей */
+            '.settings, .settings-param,',
+            '.settings-param__name, .settings-param__value,',
+            '.settings-param__descr, .settings-folder,',
+            '.settings-folder__title, .selectbox__item {',
+            '  color: #303746 !important;',
+            '}',
+
+            /* Поля ввода настроек */
+            '.settings input, .settings textarea,',
+            '.settings select {',
+            '  background-color: #ffffff !important;',
+            '  color: #20232b !important;',
+            '  border-color: #cbd3df !important;',
+            '}',
+
+            /* Мягкая рамка фокуса карточки */
             '.card.focus .card__view {',
-            '  outline: 3px solid #2687ed;',
+            '  outline: 2px solid #2687ed;',
             '  outline-offset: 2px;',
-            '}',
-
-            /* Поля ввода */
-            'input, textarea, select {',
-            '  background: #ffffff !important;',
-            '  color: #20232b !important;',
-            '  border-color: #d5dbe5 !important;',
-            '}',
-
-            /* Разделители */
-            'hr, .divider {',
-            '  border-color: #d5dbe5 !important;',
             '}'
         ].join('\n');
 
         var style = document.createElement('style');
-        style.id = 'yoruser-light-theme-css';
+        style.id = STYLE_ID;
         style.type = 'text/css';
         style.appendChild(document.createTextNode(css));
-
         document.head.appendChild(style);
     }
 
