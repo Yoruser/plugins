@@ -22,47 +22,104 @@
             'body, #app,',
             '.items-line__head, .items-line__title,',
             '.card__title, .full-start__title {',
-            '  color: #303746;',
+            '  color: #303746 !important;',
             '}',
 
-            /* Левое меню: прозрачный фон */
+            /* Левое меню */
             '.menu, .menu__list, .menu__body,',
             '.menu__content, .menu__layer, .menu__left {',
             '  background-color: transparent !important;',
             '  color: #303746 !important;',
             '}',
 
-            /* Пункты левого меню */
+            /* Обычные пункты левого меню */
             '.menu__item, .menu__item span,',
-            '.menu__item i, .menu__item b,',
-            '.menu__item strong {',
+            '.menu__item b, .menu__item strong,',
+            '.menu__item i, .menu__item .icon {',
             '  color: #303746 !important;',
+            '  opacity: 1 !important;',
             '}',
 
-            /* Иконки левого меню */
-            '.menu__item svg, .menu__item svg path,',
-            '.menu__item svg circle, .menu__item svg rect,',
-            '.menu__item svg polygon, .menu__item svg line,',
+            /* Обычные SVG-иконки */
+            '.menu__item svg {',
+            '  color: #303746 !important;',
+            '  opacity: 1 !important;',
+            '}',
+
+            '.menu__item svg path,',
+            '.menu__item svg circle,',
+            '.menu__item svg rect,',
+            '.menu__item svg polygon,',
+            '.menu__item svg line,',
             '.menu__item svg polyline {',
-            '  color: #303746 !important;',
-            '  fill: currentColor !important;',
-            '  stroke: currentColor !important;',
+            '  stroke: #303746 !important;',
             '}',
 
-            /* Активный пункт */
-            '.menu__item.focus, .menu__item.hover,',
-            '.menu__item.traverse {',
-            '  background-color: #e1e9f5 !important;',
-            '  color: #145fc0 !important;',
+            '.menu__item svg path[fill]:not([fill="none"]),',
+            '.menu__item svg circle[fill]:not([fill="none"]),',
+            '.menu__item svg rect[fill]:not([fill="none"]),',
+            '.menu__item svg polygon[fill]:not([fill="none"]) {',
+            '  fill: #303746 !important;',
+            '}',
+
+            /* Выделенный пункт меню */
+            '.menu__item.focus,',
+            '.menu__item.hover,',
+            '.menu__item.traverse,',
+            '.menu__item.selected,',
+            '.menu__item.active,',
+            '.menu__item.focused,',
+            '.menu__item:focus {',
+            '  background: #d6e6fb !important;',
+            '  background-color: #d6e6fb !important;',
+            '  color: #155fc0 !important;',
             '  border-radius: 8px;',
+            '  opacity: 1 !important;',
             '}',
 
-            '.menu__item.focus span, .menu__item.hover span,',
-            '.menu__item.focus svg, .menu__item.hover svg,',
-            '.menu__item.focus svg path, .menu__item.hover svg path {',
-            '  color: #145fc0 !important;',
-            '  fill: currentColor !important;',
-            '  stroke: currentColor !important;',
+            /* Текст выделенного пункта */
+            '.menu__item.focus *,',
+            '.menu__item.hover *,',
+            '.menu__item.traverse *,',
+            '.menu__item.selected *,',
+            '.menu__item.active *,',
+            '.menu__item.focused *,',
+            '.menu__item:focus * {',
+            '  color: #155fc0 !important;',
+            '  opacity: 1 !important;',
+            '}',
+
+            /* Иконки выделенного пункта */
+            '.menu__item.focus svg,',
+            '.menu__item.hover svg,',
+            '.menu__item.traverse svg,',
+            '.menu__item.selected svg,',
+            '.menu__item.active svg,',
+            '.menu__item.focused svg,',
+            '.menu__item:focus svg {',
+            '  color: #155fc0 !important;',
+            '  opacity: 1 !important;',
+            '}',
+
+            '.menu__item.focus svg path,',
+            '.menu__item.focus svg circle,',
+            '.menu__item.focus svg rect,',
+            '.menu__item.focus svg polygon,',
+            '.menu__item.focus svg line,',
+            '.menu__item.focus svg polyline,',
+            '.menu__item.hover svg path,',
+            '.menu__item.hover svg circle,',
+            '.menu__item.hover svg rect,',
+            '.menu__item.hover svg polygon,',
+            '.menu__item.hover svg line,',
+            '.menu__item.hover svg polyline,',
+            '.menu__item.traverse svg path,',
+            '.menu__item.selected svg path,',
+            '.menu__item.active svg path,',
+            '.menu__item.focused svg path,',
+            '.menu__item:focus svg path {',
+            '  fill: #155fc0 !important;',
+            '  stroke: #155fc0 !important;',
             '}',
 
             /* Верхняя панель */
@@ -70,10 +127,10 @@
             '  color: #303746 !important;',
             '}',
 
-            '.head svg, .head svg path {',
+            '.head svg, .head svg path,',
+            '.head svg circle, .head svg line {',
             '  color: #303746 !important;',
-            '  fill: currentColor !important;',
-            '  stroke: currentColor !important;',
+            '  stroke: #303746 !important;',
             '}',
 
             /* Поиск */
@@ -92,39 +149,51 @@
             '  color: #737d8d !important;',
             '}',
 
-            /* Панель настроек */
-            '.settings, .settings__content, .settings__body,',
-            '.settings__window, .settings__panel,',
-            '.settings .scroll__body, .settings .scroll__content {',
+            /* Правая панель настроек */
+            '.settings, .settings__content,',
+            '.settings__body, .settings__window,',
+            '.settings__panel,',
+            '.settings .scroll__body,',
+            '.settings .scroll__content {',
             '  background-color: #e7ebf2 !important;',
             '  color: #303746 !important;',
             '}',
 
-            /* Текст настроек */
-            '.settings-param, .settings-param__name,',
-            '.settings-param__value, .settings-param__descr,',
-            '.settings-folder, .settings-folder__title,',
+            /* Текст в настройках */
+            '.settings-param,',
+            '.settings-param__name,',
+            '.settings-param__value,',
+            '.settings-param__descr,',
+            '.settings-folder,',
+            '.settings-folder__title,',
             '.selectbox__item {',
             '  color: #303746 !important;',
             '}',
 
-            /* Иконки настроек */
-            '.settings svg, .settings svg path,',
-            '.settings i, .settings .icon {',
+            /* Иконки в настройках */
+            '.settings svg, .settings i,',
+            '.settings .icon {',
             '  color: #303746 !important;',
-            '  fill: currentColor !important;',
-            '  stroke: currentColor !important;',
+            '  opacity: 1 !important;',
             '}',
 
-            /* Поля настроек */
-            '.settings input, .settings textarea,',
+            '.settings svg path,',
+            '.settings svg circle,',
+            '.settings svg line,',
+            '.settings svg polyline {',
+            '  stroke: #303746 !important;',
+            '}',
+
+            /* Поля в настройках */
+            '.settings input,',
+            '.settings textarea,',
             '.settings select {',
             '  background-color: #ffffff !important;',
             '  color: #20232b !important;',
             '  border-color: #cbd3df !important;',
             '}',
 
-            /* Карточки */
+            /* Фокус карточки */
             '.card.focus .card__view {',
             '  outline: 2px solid #2687ed;',
             '  outline-offset: 2px;',
