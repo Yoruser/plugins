@@ -2,33 +2,29 @@
 (function () {
     'use strict';
 
-    var COMPONENT = 'main_screen_tweaks_diag';
-    var PARAM = 'diagnostic_toggle';
+    // Защита от повторного запуска
+    if (window.MainScreenTweaksDiagV2) return;
+    window.MainScreenTweaksDiagV2 = true;
 
-    var registered = false;
-    var readyListenerAdded = false;
+    var COMPONENT = 'main_screen_tweaks_diag_v2';
+    var PARAM = 'main_screen_tweaks_diag_v2_toggle';
+
+    var componentAdded = false;
+    var paramAdded = false;
+    var attempts = 0;
     var retryTimer = null;
 
     function log(message, error) {
-        try {
-            if (error) {
-                console.error(
-                    '[Main Screen Tweaks DIAG] ' + message,
-                    error
-                );
-            } else {
-                console.log(
-                    '[Main Screen Tweaks DIAG] ' + message
-                );
-            }
-        } catch (e) {}
+        if (error) {
+            console.error('[MainScreenTweaksDiagV2] ' + message, error);
+        } else {
+            console.log('[MainScreenTweaksDiagV2] ' + message);
+        }
     }
 
     function registerSettings() {
-        if (registered) return true;
-
         if (!window.Lampa) {
-            log('WAIT: window.Lampa is not available');
+            log('WAIT: Lampa is not available');
             return false;
         }
 
@@ -37,105 +33,94 @@
             typeof Lampa.SettingsApi.addComponent !== 'function' ||
             typeof Lampa.SettingsApi.addParam !== 'function'
         ) {
-            log('WAIT: SettingsApi is not ready');
+            log('WAIT: SettingsApi is not available');
             return false;
         }
 
         try {
-            Lampa.SettingsApi.addComponent({
-                component: COMPONENT,
-                name: 'Проверка плагина',
-                icon:
-                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
-                    '<path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/>' +
-                    '</svg>'
-            });
+            if (!componentAdded) {
+                Lampa.SettingsApi.addComponent({
+                    component: COMPONENT,
+                    name: 'Диагностика главного экрана',
+                    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2zm0-4h-2V6h2z"/></svg>',
+                    after: 'interface'
+                });
 
-            Lampa.SettingsApi.addParam({
-                component: COMPONENT,
-                param: PARAM,
-                field: {
-                    name: 'Диагностический переключатель',
-                    description:
-                        'Появление этого пункта подтверждает регистрацию настроек.',
-                    type: 'trigger',
-                    default: true
-                }
-            });
-
-            registered = true;
-            log('SUCCESS: component and toggle registered');
-
-            if (retryTimer) {
-                clearInterval(retryTimer);
-                retryTimer = null;
+                componentAdded = true;
+                log('OK: settings component added');
             }
 
-            return true;
+            if (!paramAdded) {
+                Lampa.SettingsApi.addParam({
+                    component: COMPONENT,
+
+                    // ВАЖНО: param должен быть объектом, не строкой.
+                    param: {
+                        name: PARAM,
+                        type: 'trigger',
+                        default: true
+                    },
+
+                    field: {
+                        name: 'Тестовый переключатель',
+                        description: 'Проверка регистрации настроек плагина.'
+                    },
+
+                    onChange: function () {
+                        try {
+                            log(
+                                'Toggle changed: ' +
+                                Lampa.Storage.field(PARAM)
+                            );
+                        } catch (e) {
+                            log('Could not read toggle value', e);
+                        }
+                    }
+                });
+
+                paramAdded = true;
+                log('SUCCESS: diagnostic toggle registered');
+            }
+
+            return componentAdded && paramAdded;
         } catch (e) {
-            log('ERROR: settings registration failed', e);
+            log('ERROR: registration failed', e);
             return false;
         }
     }
 
-    function onAppEvent(event) {
-        if (event && event.type === 'ready') {
-            log('App ready event received');
-            registerSettings();
+    function stopRetry() {
+        if (retryTimer) {
+            clearInterval(retryTimer);
+            retryTimer = null;
         }
     }
 
     function init() {
-        log('Plugin loaded');
+        log('Plugin script executed');
 
-        if (window.appready) {
-            log('window.appready is true');
-            registerSettings();
-        }
-
-        if (
-            window.Lampa &&
-            Lampa.Listener &&
-            typeof Lampa.Listener.follow === 'function' &&
-            !readyListenerAdded
-        ) {
-            readyListenerAdded = true;
-
-            Lampa.Listener.follow('app', onAppEvent);
-
-            log('Subscribed to app readiness event');
-        }
-
-        // Повторяем попытку, если API настроек ещё не готов.
-        var attempts = 0;
-
-        retryTimer = setInterval(function () {
+        function attempt() {
             attempts++;
 
             if (registerSettings()) {
+                stopRetry();
                 return;
             }
 
-            if (attempts >= 40) {
-                clearInterval(retryTimer);
-                retryTimer = null;
-
-                log(
-                    'FAILED: could not register settings within 20 seconds'
-                );
+            if (attempts >= 60) {
+                stopRetry();
+                log('FAILED: registration timed out after 30 seconds');
             }
-        }, 500);
+        }
+
+        attempt();
+
+        if (!paramAdded) {
+            retryTimer = setInterval(attempt, 500);
+        }
     }
 
     try {
-        // Защита от повторного выполнения этого файла.
-        if (window.__mainScreenTweaksDiagLoaded) {
-            log('Duplicate execution skipped');
-            return;
-        }
-
-        window.__mainScreenTweaksDiagLoaded = true;
-
         init();
     } catch (e) {
         log('FATAL: initialization error', e);
