@@ -11,6 +11,7 @@
 
     var registered = false;
     var scanTimer = null;
+    var retryTimer = null;
 
     var OPTIONS = [
         {
@@ -43,29 +44,38 @@
         }
     }
 
+    function prepareReactions() {
+        try {
+            if (
+                window.Lampa &&
+                Lampa.Storage &&
+                typeof Lampa.Storage.set === 'function'
+            ) {
+                Lampa.Storage.set('card_interfice_reactions', true);
+            }
+        } catch (e) {
+            log('Could not enable built-in reactions setting', e);
+        }
+    }
+
     function addStyle() {
         if (document.getElementById(STYLE_ID)) return;
 
         var style = document.createElement('style');
         style.id = STYLE_ID;
+
         style.textContent = [
             'body.mst-hide-reactions .reactios,',
             'body.mst-hide-reactions [class*="reactios"],',
-            'body.mst-hide-reactions [class*="reactions"]',
+            'body.mst-hide-reactions [class*="reactions"],',
+            'body.mst-hide-reactions [class*="reaction"],',
+            'body.mst-hide-reactions .card__reactions,',
+            'body.mst-hide-reactions .card__reaction',
             '{display:none!important}',
             '[data-mst-hidden="1"]{display:none!important}'
         ].join('\n');
 
         (document.head || document.documentElement).appendChild(style);
-    }
-
-    function isHeading(element) {
-        if (!element || !element.textContent) return false;
-
-        var tag = element.tagName;
-        if (!/^(H1|H2|H3|H4)$/.test(tag)) return false;
-
-        return true;
     }
 
     function headingMatches(text, kind) {
@@ -115,7 +125,9 @@
                 if (
                     current.matches &&
                     current.matches(selectors[j]) &&
-                    current.querySelector('.card, .card--wide, .items-line__body')
+                    current.querySelector(
+                        '.card, .card--wide, .items-line__body'
+                    )
                 ) {
                     return current;
                 }
@@ -138,12 +150,15 @@
     }
 
     function scan() {
+        if (!document.body) return;
+
+        var hideReactions = enabled('hide_reactions');
+
         document.body.classList.toggle(
             'mst-hide-reactions',
-            enabled('hide_reactions')
+            hideReactions
         );
 
-        // Сначала сбрасываем только скрытие, которым управляет этот плагин.
         var previouslyHidden = document.querySelectorAll(
             '[data-mst-hidden="1"]'
         );
@@ -158,12 +173,16 @@
         if (!hideRecent && !hideRecommendations) return;
 
         var headings = document.querySelectorAll(
-            'h1, h2, h3, h4, .items-line__title, .items-line__head, .category__title'
+            'h1, h2, h3, h4, ' +
+            '.items-line__title, .items-line__head, .category__title'
         );
 
         headings.forEach(function (heading) {
             var text = heading.textContent || '';
-            var recent = hideRecent && headingMatches(text, 'recent');
+
+            var recent =
+                hideRecent && headingMatches(text, 'recent');
+
             var recommendations =
                 hideRecommendations &&
                 headingMatches(text, 'recommendations');
@@ -171,7 +190,10 @@
             if (!recent && !recommendations) return;
 
             var section = findSection(heading);
-            if (section) hideSection(section, true);
+
+            if (section) {
+                hideSection(section, true);
+            }
         });
     }
 
@@ -223,12 +245,15 @@
                     field: {
                         name: option.name
                     },
-                    onChange: scheduleScan
+                    onChange: function () {
+                        scheduleScan();
+                    }
                 });
             });
 
             registered = true;
             log('Settings registered');
+
             return true;
         } catch (e) {
             log('Settings registration failed', e);
@@ -237,6 +262,7 @@
     }
 
     function init() {
+        prepareReactions();
         addStyle();
         addSettings();
         scheduleScan();
@@ -260,13 +286,14 @@
             });
         }
 
-        // Повторяем регистрацию, если SettingsApi ещё не был готов.
         var attempts = 0;
-        var retry = setInterval(function () {
+
+        retryTimer = setInterval(function () {
             attempts++;
 
             if (addSettings() || attempts >= 40) {
-                clearInterval(retry);
+                clearInterval(retryTimer);
+                retryTimer = null;
             }
         }, 500);
 
@@ -282,10 +309,11 @@
             typeof Lampa.Listener.follow === 'function'
         ) {
             Lampa.Listener.follow('app', function (event) {
-                if (event && event.type === 'ready') init();
+                if (event && event.type === 'ready') {
+                    init();
+                }
             });
 
-            // Если событие ready не приходит, всё равно пробуем запуститься.
             setTimeout(function () {
                 if (!registered) init();
             }, 1000);
