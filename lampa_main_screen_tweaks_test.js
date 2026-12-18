@@ -1,23 +1,85 @@
-
 (function () {
     'use strict';
 
     var PLUGIN = 'main_screen_tweaks_test';
     var STYLE_ID = 'lmst-safe-style';
+
     var initialized = false;
-    var settingsAdded = false;
-    var scanQueued = false;
+    var settingsComponentAdded = false;
+    var settingsParamsAdded = {};
+    var observerStarted = false;
+    var scanTimer = null;
+    var settingsTimer = null;
+
+    var OPTIONS = [
+        {
+            key: 'hide_reactions',
+            name: 'Скрыть блок реакций',
+            description: 'Убирает блоки реакций с главного экрана.',
+            defaultValue: false
+        },
+        {
+            key: 'hide_recent_episodes',
+            name: 'Скрыть недавние выходы эпизодов',
+            description: 'Убирает блоки с недавними выходами серий.',
+            defaultValue: false
+        },
+        {
+            key: 'hide_recommendations',
+            name: 'Скрыть рекомендации',
+            description: 'Убирает рекомендательные блоки на главном экране.',
+            defaultValue: false
+        }
+    ];
+
+    function log(message, error) {
+        if (window.console && typeof console.log === 'function') {
+            if (error) {
+                console.error('[Main Screen Tweaks] ' + message, error);
+            } else {
+                console.log('[Main Screen Tweaks] ' + message);
+            }
+        }
+    }
+
+    function getLampa() {
+        return window.Lampa || null;
+    }
+
+    function storageKey(key) {
+        return PLUGIN + '_' + key;
+    }
 
     function enabled(key) {
+        var L = getLampa();
+
         try {
-            return !!(
-                window.Lampa &&
-                Lampa.Storage &&
-                Lampa.Storage.field(PLUGIN + '_' + key)
-            );
+            if (L && L.Storage && typeof L.Storage.get === 'function') {
+                var value = L.Storage.get(storageKey(key));
+
+                if (value !== undefined && value !== null) {
+                    return value === true || value === 'true' || value === 1;
+                }
+            }
+
+            if (L && L.Storage && typeof L.Storage.field === 'function') {
+                var stored = L.Storage.field(storageKey(key));
+
+                if (stored !== undefined && stored !== null) {
+                    return stored === true ||
+                        stored === 'true' ||
+                        stored === 1;
+                }
+            }
         } catch (e) {
-            return false;
+            log('Не удалось прочитать настройку ' + key, e);
         }
+
+        var option = OPTIONS.filter(function (item) {
+            return item.key === key;
+        })[0];
+
+        return option ? option.defaultValue : false;
     }
 
     function addStyle() {
@@ -25,195 +87,362 @@
 
         var style = document.createElement('style');
         style.id = STYLE_ID;
-        style.textContent =
-            'body.lmst-hide-reactions .reactios,' +
-            'body.lmst-hide-reactions [class*="reactios"],' +
-            'body.lmst-hide-reactions [class*="reactions"]{' +
-            'display:none!important}' +
-            '[data-lmst-hidden="1"]{display:none!important}';
+
+        style.textContent = [
+            'body.lmst-hide-reactions .reactios,',
+            'body.lmst-hide-reactions [class*="reactios"],',
+            'body.lmst-hide-reactions [class*="reactions"] {',
+            '    display: none !important;',
+            '}',
+
+            '[data-lmst-hidden="1"] {',
+            '    display: none !important;',
+            '}'
+        ].join('\n');
 
         (document.head || document.documentElement).appendChild(style);
     }
 
-    function textOf(el) {
-        return (el.innerText || el.textContent || '')
+    function normalizeText(element) {
+        if (!element) return '';
+
+        return String(element.textContent || '')
             .replace(/\s+/g, ' ')
             .trim()
             .toLowerCase();
     }
 
+    function getBlock(element) {
+        if (!element || typeof element.closest !== 'function') {
+            return null;
+        }
+
+        return element.closest(
+            '.items-line, ' +
+            '.items-line-wrap, ' +
+            '.home__line, ' +
+            '.category-full, ' +
+            'section'
+        );
+    }
+
+    function hasCards(element) {
+        if (!element || typeof element.querySelector !== 'function') {
+            return false;
+        }
+
+        return !!element.querySelector(
+            '.card, .card--wide, .card--collection, .items-line'
+        );
+    }
+
+    function matchesAny(text, terms) {
+        return terms.some(function (term) {
+            return text.indexOf(term) !== -1;
+        });
+    }
+
     function scan() {
         if (!document.body) return;
 
-        addStyle();
-
-        document.querySelectorAll('[data-lmst-hidden="1"]')
-            .forEach(function (el) {
-                el.removeAttribute('data-lmst-hidden');
-            });
-
+        var hideReactions = enabled('hide_reactions');
         var hideEpisodes = enabled('hide_recent_episodes');
         var hideRecommendations = enabled('hide_recommendations');
-        var hideReactions = enabled('hide_reactions');
 
         document.body.classList.toggle(
             'lmst-hide-reactions',
             hideReactions
         );
 
-        var headings = document.querySelectorAll(
-            '.items-line__title,.items-line__head,' +
-            '.category__title,.title,h1,h2,h3'
+        var previouslyHidden = document.querySelectorAll(
+            '[data-lmst-hidden="1"]'
         );
 
-        var episodeWords = [
+        Array.prototype.forEach.call(previouslyHidden, function (element) {
+            element.removeAttribute('data-lmst-hidden');
+        });
+
+        if (!hideEpisodes && !hideRecommendations) return;
+
+        var headings = document.querySelectorAll(
+            '.items-line__title, ' +
+            '.items-line__head, ' +
+            '.category__title, ' +
+            '.title, h1, h2, h3'
+        );
+
+        var episodeTerms = [
             'недавние выходы эпизодов',
+            'недавние выходы серий',
+            'новые эпизоды',
             'новые серии',
+            'последние эпизоды',
             'последние серии',
-            'recent episode releases',
-            'new episodes',
-            'latest episodes'
+            'recent episodes',
+            'latest episodes',
+            'new episodes'
         ];
 
-        var recommendationWords = [
+        var recommendationTerms = [
             'рекомендации',
+            'рекомендуем',
             'вам может понравиться',
             'похожие фильмы',
+            'похожие сериалы',
+            'similar movies',
+            'similar series',
             'recommendations',
-            'you may like'
+            'recommended for you'
         ];
 
-        headings.forEach(function (heading) {
-            var title = textOf(heading);
-            if (!title || title.length > 100) return;
+        var hiddenBlocks = [];
 
-            var matchEpisode = hideEpisodes &&
-                episodeWords.some(function (word) {
-                    return title.indexOf(word) !== -1;
-                });
+        Array.prototype.forEach.call(headings, function (heading) {
+            var text = normalizeText(heading);
+            if (!text) return;
 
-            var matchRecommendation = hideRecommendations &&
-                recommendationWords.some(function (word) {
-                    return title.indexOf(word) !== -1;
-                });
+            var shouldHide =
+                (hideEpisodes && matchesAny(text, episodeTerms)) ||
+                (hideRecommendations &&
+                    matchesAny(text, recommendationTerms));
 
-            if (!matchEpisode && !matchRecommendation) return;
+            if (!shouldHide) return;
 
-            var block = heading.closest(
-                '.items-line,.items-line-wrap,.home__line,' +
-                '.category,.category-full,section'
-            );
+            var block = getBlock(heading);
 
-            if (block && block !== document.body &&
-                block.querySelector('.card,.card--wide')) {
-                block.setAttribute('data-lmst-hidden', '1');
-            }
+            if (!block || !hasCards(block)) return;
+
+            // Не обрабатываем один и тот же блок несколько раз.
+            if (hiddenBlocks.indexOf(block) !== -1) return;
+
+            hiddenBlocks.push(block);
+            block.setAttribute('data-lmst-hidden', '1');
         });
     }
 
     function scheduleScan() {
-        if (scanQueued) return;
-        scanQueued = true;
+        if (scanTimer) {
+            clearTimeout(scanTimer);
+        }
 
-        setTimeout(function () {
-            scanQueued = false;
+        scanTimer = setTimeout(function () {
+            scanTimer = null;
+
             try {
                 scan();
             } catch (e) {
-                console.error('[Main Screen Tweaks] Scan error:', e);
+                log('Ошибка сканирования главного экрана', e);
             }
         }, 300);
     }
 
     function addSettings() {
-        if (settingsAdded) return;
+        var L = getLampa();
 
-        if (!window.Lampa || !Lampa.SettingsApi ||
-            typeof Lampa.SettingsApi.addComponent !== 'function' ||
-            typeof Lampa.SettingsApi.addParam !== 'function') {
-            return;
+        if (!L || !L.SettingsApi) return false;
+
+        var api = L.SettingsApi;
+
+        if (
+            typeof api.addComponent !== 'function' ||
+            typeof api.addParam !== 'function'
+        ) {
+            return false;
         }
 
-        try {
-            Lampa.SettingsApi.addComponent({
-                component: PLUGIN,
-                name: 'Главный экран',
-                icon: '<svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h18v3H3zm0 6h11v3H3zm0 6h18v3H3z"/></svg>',
-                after: 'interface'
-            });
-
-            var options = [
-                {
-                    key: 'hide_reactions',
-                    title: 'Скрыть блок реакций'
-                },
-                {
-                    key: 'hide_recent_episodes',
-                    title: 'Скрыть «Недавние выходы эпизодов»'
-                },
-                {
-                    key: 'hide_recommendations',
-                    title: 'Скрыть рекомендации'
-                }
-            ];
-
-            options.forEach(function (item) {
-                Lampa.SettingsApi.addParam({
+        if (!settingsComponentAdded) {
+            try {
+                api.addComponent({
                     component: PLUGIN,
-                    param: {
-                        name: PLUGIN + '_' + item.key,
-                        type: 'trigger',
-                        default: false
-                    },
-                    field: {
-                        name: item.title
-                    },
-                    onChange: scheduleScan
+                    name: 'Главный экран',
+                    icon:
+                        '<svg xmlns="http://www.w3.org/2000/svg" ' +
+                        'width="24" height="24" viewBox="0 0 24 24">' +
+                        '<path fill="currentColor" d="' +
+                        'M3 3h8v8H3zm10 0h8v5h-8zm0 7h8v11h-8z' +
+                        'M3 13h8v8H3z"/></svg>'
                 });
-            });
 
-            settingsAdded = true;
-        } catch (e) {
-            console.error('[Main Screen Tweaks] Settings error:', e);
+                settingsComponentAdded = true;
+            } catch (e) {
+                log('Не удалось создать раздел настроек', e);
+                return false;
+            }
+        }
+
+        OPTIONS.forEach(function (option) {
+            if (settingsParamsAdded[option.key]) return;
+
+            try {
+                api.addParam({
+                    component: PLUGIN,
+
+                    param: {
+                        name: storageKey(option.key),
+                        type: 'trigger',
+                        default: option.defaultValue
+                    },
+
+                    field: {
+                        name: option.name,
+                        description: option.description
+                    },
+
+                    onChange: function () {
+                        scheduleScan();
+                    }
+                });
+
+                settingsParamsAdded[option.key] = true;
+            } catch (e) {
+                log('Не удалось добавить настройку ' + option.key, e);
+            }
+        });
+
+        var allAdded = OPTIONS.every(function (option) {
+            return settingsParamsAdded[option.key] === true;
+        });
+
+        if (allAdded) {
+            log('Раздел настроек зарегистрирован');
+        }
+
+        return allAdded;
+    }
+
+    function setupObserver() {
+        if (observerStarted) return;
+
+        if (typeof MutationObserver !== 'undefined') {
+            try {
+                var observer = new MutationObserver(function () {
+                    scheduleScan();
+                });
+
+                observer.observe(document.documentElement, {
+                    childList: true,
+                    subtree: true
+                });
+
+                observerStarted = true;
+            } catch (e) {
+                log('Не удалось запустить наблюдение за страницей', e);
+            }
+        }
+
+        var L = getLampa();
+
+        if (
+            L &&
+            L.Listener &&
+            typeof L.Listener.follow === 'function'
+        ) {
+            ['app', 'activity', 'full'].forEach(function (eventName) {
+                try {
+                    L.Listener.follow(eventName, function () {
+                        scheduleScan();
+                    });
+                } catch (e) {
+                    log('Не удалось подписаться на событие ' + eventName, e);
+                }
+            });
         }
     }
 
-    function start() {
-        if (initialized || !window.Lampa) return;
-        initialized = true;
+    function initialize() {
+        var L = getLampa();
+
+        if (!L) return;
 
         try {
             addStyle();
             addSettings();
+            setupObserver();
             scan();
 
-            if (typeof MutationObserver !== 'undefined') {
-                new MutationObserver(scheduleScan).observe(
-                    document.documentElement,
-                    { childList: true, subtree: true }
-                );
-            }
-
-            if (Lampa.Listener &&
-                typeof Lampa.Listener.follow === 'function') {
-                ['app', 'activity', 'full'].forEach(function (eventName) {
-                    Lampa.Listener.follow(eventName, scheduleScan);
-                });
-            }
+            initialized = true;
         } catch (e) {
-            console.error('[Main Screen Tweaks] Init error:', e);
+            log('Ошибка инициализации', e);
         }
     }
 
-    var attempts = 0;
-    var timer = setInterval(function () {
-        attempts++;
+    function retrySettings() {
+        if (settingsTimer) return;
 
-        if (window.Lampa) {
-            clearInterval(timer);
-            start();
-        } else if (attempts >= 40) {
-            clearInterval(timer);
+        var attempts = 0;
+        var maxAttempts = 40;
+
+        settingsTimer = setInterval(function () {
+            attempts++;
+
+            var L = getLampa();
+
+            if (L) {
+                initialize();
+
+                if (
+                    settingsComponentAdded &&
+                    OPTIONS.every(function (option) {
+                        return settingsParamsAdded[option.key] === true;
+                    })
+                ) {
+                    clearInterval(settingsTimer);
+                    settingsTimer = null;
+                    return;
+                }
+            }
+
+            if (attempts >= maxAttempts) {
+                clearInterval(settingsTimer);
+                settingsTimer = null;
+
+                if (!settingsComponentAdded) {
+                    log(
+                        'Не удалось зарегистрировать настройки. ' +
+                        'Проверь доступность SettingsApi.'
+                    );
+                }
+            }
+        }, 500);
+    }
+
+    function start() {
+        initialize();
+        retrySettings();
+    }
+
+    // Не запускаем плагин повторно, если файл подключён дважды.
+    if (window.LampaMainScreenTweaksLoaded) {
+        return;
+    }
+
+    window.LampaMainScreenTweaksLoaded = true;
+
+    var L = getLampa();
+
+    // Если приложение уже готово — запускаемся сразу.
+    if (window.appready) {
+        start();
+    } else if (
+        L &&
+        L.Listener &&
+        typeof L.Listener.follow === 'function'
+    ) {
+        // Ожидаем готовности приложения, а не только объекта Lampa.
+        try {
+            L.Listener.follow('app', function (event) {
+                if (event && event.type === 'ready') {
+                    start();
+                }
+            });
+        } catch (e) {
+            log('Не удалось подписаться на готовность приложения', e);
         }
-    }, 500);
+
+        // Резервный запуск, если событие ready уже прошло
+        // или в конкретной сборке оно не приходит.
+        start();
+    } else {
+        start();
+    }
 })();
