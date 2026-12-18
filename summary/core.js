@@ -45,26 +45,56 @@
     function init() {
         if (!window.Lampa ||
             !Lampa.Component ||
-            !Lampa.Activity ||
-            !Lampa.Menu) return;
+            !Lampa.Activity) return;
 
         if (window.__yoruser_summary_initialized) return;
         window.__yoruser_summary_initialized = true;
 
         Lampa.Component.add(COMPONENT, SummaryScreen);
 
-        Lampa.Menu.addButton(
-            'home',
-            TITLE,
-            function () {
+        function addMenu() {
+            var list = $('.menu .menu__list').eq(0);
+
+            if (!list.length) {
+                window.__yoruser_summary_initialized = false;
+                return;
+            }
+
+            if (list.find('.yoruser-summary-menu').length) return;
+
+            var button = $(
+                '<li class="menu__item selector yoruser-summary-menu">' +
+                    '<div class="menu__ico">' +
+                        '<svg xmlns="http://www.w3.org/2000/svg" ' +
+                        'viewBox="0 0 24 24" width="24" height="24">' +
+                            '<path fill="currentColor" d="' +
+                            'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>' +
+                        '</svg>' +
+                    '</div>' +
+                    '<div class="menu__text">Сводка</div>' +
+                '</li>'
+            );
+
+            button.on('hover:enter click', function () {
                 Lampa.Activity.push({
                     url: '',
                     title: TITLE,
                     component: COMPONENT,
                     page: 1
                 });
-            }
-        );
+            });
+
+            list.append(button);
+        }
+
+        if (window.appready) {
+            addMenu();
+        } else if (Lampa.Listener &&
+            typeof Lampa.Listener.follow === 'function') {
+            Lampa.Listener.follow('app', function (event) {
+                if (event.type === 'ready') addMenu();
+            });
+        }
     }
 
     window.YoruserSummary = {
