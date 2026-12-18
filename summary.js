@@ -7,16 +7,46 @@
     var STYLE_ID = 'yoruser_summary_standalone_style';
     var MENU_TITLE = 'Сводка';
 
-    if (window[PLUGIN_KEY]) return;
-    window[PLUGIN_KEY] = true;
+    function addStyles() {
+        if (document.getElementById(STYLE_ID)) return;
 
-    function str(value) {
-        if (value === undefined || value === null) return '';
-        return String(value).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+        var css = [
+            '.summary-screen { padding: 20px 3.5%; box-sizing: border-box; width: 100%; }',
+            '.summary-section { margin: 0 0 34px; }',
+            '.summary-section__title { font-size: 22px; font-weight: 500; margin: 0 0 16px; }',
+            '.summary-section__empty { opacity: .65; padding: 8px 0 16px; }',
+            '.summary-row { display: flex; flex-direction: row; gap: 16px; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 12px; box-sizing: border-box; width: 100%; scrollbar-width: thin; }',
+            '.summary-row::-webkit-scrollbar { height: 5px; }',
+            '.summary-card { flex: 0 0 260px; width: 260px; min-width: 0; cursor: pointer; box-sizing: border-box; overflow: hidden; }',
+            '.summary-card__poster { width: 100%; aspect-ratio: 16 / 9; position: relative; overflow: hidden; border-radius: 8px; background: rgba(127,127,127,.12); }',
+            '.summary-card__image { width: 100%; height: 100%; display: block; object-fit: cover; }',
+            '.summary-card__placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; text-align: center; opacity: .6; }',
+            '.summary-card__status { position: absolute; top: 8px; right: 8px; z-index: 2; max-width: calc(100% - 16px); border-radius: 4px; background: rgba(255,255,255,.94); color: #222; padding: 4px 7px; font-size: 11px; line-height: 1.2; }',
+            '.summary-card__episode { position: absolute; left: 8px; bottom: 8px; z-index: 2; max-width: 72%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; padding: 4px 7px; background: rgba(0,0,0,.72); color: #fff; font-size: 11px; }',
+            '.summary-card__rating { position: absolute; right: 8px; bottom: 8px; z-index: 2; border-radius: 4px; padding: 4px 7px; background: rgba(0,0,0,.72); color: #fff; font-size: 11px; }',
+            '.summary-card__info { padding: 9px 2px 0; box-sizing: border-box; }',
+            '.summary-card__title { font-size: 15px; font-weight: 500; line-height: 1.35; margin: 0 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }',
+            '.summary-card__year { font-size: 12px; opacity: .7; margin: 0 0 5px; }',
+            '.summary-card__description { font-size: 12px; line-height: 1.4; opacity: .78; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }',
+            '.summary-loading { padding: 20px 0; opacity: .7; }',
+            '@media (min-width: 1200px) { .summary-card { flex-basis: 300px; width: 300px; } }',
+            '@media (max-width: 600px) { .summary-screen { padding: 14px 12px; } .summary-section__title { font-size: 19px; } .summary-row { gap: 12px; } .summary-card { flex-basis: 220px; width: 220px; } }'
+        ].join('\n');
+
+        var style = document.createElement('style');
+        style.id = STYLE_ID;
+        style.type = 'text/css';
+        style.appendChild(document.createTextNode(css));
+        document.head.appendChild(style);
     }
 
-    function esc(value) {
-        return str(value)
+    function text(value) {
+        if (value === undefined || value === null) return '';
+        return String(value);
+    }
+
+    function escapeHtml(value) {
+        return text(value)
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
@@ -24,476 +54,338 @@
             .replace(/'/g, '&#39;');
     }
 
-    function firstValue(card, keys) {
-        var i;
-        for (i = 0; i < keys.length; i++) {
-            if (card[keys[i]] !== undefined &&
-                card[keys[i]] !== null &&
-                card[keys[i]] !== '') {
-                return card[keys[i]];
-            }
-        }
-        return '';
-    }
-
     function cardTitle(card) {
-        return str(firstValue(card, [
-            'title', 'name', 'original_title', 'original_name'
-        ])) || 'Без названия';
+        return text(card.title || card.name || card.original_title || card.original_name || 'Без названия');
     }
 
     function cardYear(card) {
-        var date = firstValue(card, [
-            'release_date', 'first_air_date', 'release_year', 'year'
-        ]);
-        var match = String(date).match(/\d{4}/);
-        return match ? match[0] : '';
-    }
-
-    function cardGenres(card) {
-        var genres = firstValue(card, ['genres', 'genre']);
-        var result = [];
-        var i;
-
-        if (typeof genres === 'string') return genres;
-        if (!genres || !genres.length) return '';
-
-        for (i = 0; i < genres.length; i++) {
-            if (typeof genres[i] === 'string') {
-                result.push(genres[i]);
-            } else if (genres[i] && genres[i].name) {
-                result.push(genres[i].name);
-            }
-        }
-
-        return result.join(', ');
+        var date = card.release_date || card.first_air_date || card.date;
+        if (date) return text(date).substring(0, 4);
+        return text(card.year || '');
     }
 
     function cardDescription(card) {
-        return str(firstValue(card, [
-            'overview', 'description', 'plot'
-        ]));
+        return text(card.overview || card.description || '');
+    }
+
+    function cardImage(card) {
+        var image = card.poster || card.img || card.image || card.poster_path || '';
+
+        if (image && typeof image === 'object') {
+            image = image.url || image.src || image.path || '';
+        }
+
+        image = text(image);
+
+        if (!image) return '';
+
+        if (image.indexOf('http://') === 0 || image.indexOf('https://') === 0) {
+            return image;
+        }
+
+        if (image.charAt(0) !== '/') {
+            image = '/' + image;
+        }
+
+        try {
+            if (Lampa.Api && typeof Lampa.Api.img === 'function') {
+                return Lampa.Api.img(image);
+            }
+        } catch (e) {}
+
+        try {
+            if (Lampa.TMDB && typeof Lampa.TMDB.image === 'function') {
+                return Lampa.TMDB.image(image, 'w780');
+            }
+        } catch (e) {}
+
+        return 'https://image.tmdb.org/t/p/w780' + image;
     }
 
     function cardRating(card) {
-        var value = firstValue(card, [
-            'vote_average', 'kp_rating', 'imdb_rating',
-            'rating', 'cub_hundred_rating'
-        ]);
-        var rating = parseFloat(value);
+        var rating = card.vote_average;
 
-        if (!isFinite(rating) || rating <= 0) return '';
+        if (rating === undefined || rating === null || rating === '') {
+            rating = card.rating;
+        }
 
-        if (rating > 10 && rating <= 100) rating = rating / 10;
-        if (rating > 10) return '';
+        if (rating === undefined || rating === null || rating === '') {
+            return '';
+        }
+
+        rating = parseFloat(rating);
+
+        if (isNaN(rating) || rating <= 0) return '';
 
         return rating.toFixed(1);
     }
 
-    /*
-     * Изображение:
-     * 1. Готовые URL из сохранённых закладок.
-     * 2. Штатный API Lampa для poster_path.
-     * 3. Штатный TMDB image API.
-     * 4. Прямой TMDB URL как запасной вариант.
-     */
-    function cardImage(card) {
-        var image = firstValue(card, [
-            'img', 'poster', 'image', 'poster_path'
-        ]);
-        var result = '';
-        var api;
+    function cardEpisode(card) {
+        var episode = '';
 
-        if (!image) {
-            if (card.card_data) {
-                return cardImage(card.card_data);
+        if (card.season !== undefined && card.episode !== undefined) {
+            episode = 'S' + card.season + ' · E' + card.episode;
+        } else if (card.last_episode_to_air) {
+            var last = card.last_episode_to_air;
+            if (last.season_number !== undefined && last.episode_number !== undefined) {
+                episode = 'S' + last.season_number + ' · E' + last.episode_number;
             }
-            if (card.data) {
-                return cardImage(card.data);
-            }
-            return '';
+        } else if (card.episode_name) {
+            episode = text(card.episode_name);
         }
 
-        image = str(image);
-
-        if (/^(https?:)?\/\//i.test(image)) {
-            if (image.indexOf('//') === 0) {
-                return (window.location.protocol || 'https:') + image;
-            }
-            return image;
-        }
-
-        if (/^data:/i.test(image)) return image;
-
-        if (window.Lampa && Lampa.Api && Lampa.Api.img) {
-            try {
-                result = Lampa.Api.img(image);
-                if (validImageUrl(result)) return normalizeUrl(result);
-            } catch (e) {}
-        }
-
-        if (window.Lampa && Lampa.TMDB && Lampa.TMDB.image) {
-            try {
-                result = Lampa.TMDB.image(image, 'w500');
-                if (validImageUrl(result)) return normalizeUrl(result);
-            } catch (e2) {}
-        }
-
-        if (image.charAt(0) === '/') {
-            return 'https://image.tmdb.org/t/p/w500' + image;
-        }
-
-        return '';
+        return episode;
     }
 
-    function validImageUrl(url) {
-        return typeof url === 'string' &&
-            (/^https?:\/\//i.test(url) || url.indexOf('//') === 0);
+    function getCardId(card) {
+        return card.id || card.movie_id || card.kinopoisk_id || card.imdb_id || '';
     }
 
-    function normalizeUrl(url) {
-        if (typeof url !== 'string') return '';
-        if (url.indexOf('//') === 0) {
-            return (window.location.protocol || 'https:') + url;
+    function openCard(card) {
+        if (!card) return;
+
+        try {
+            if (Lampa.Activity && typeof Lampa.Activity.push === 'function') {
+                var item = {};
+
+                for (var key in card) {
+                    if (Object.prototype.hasOwnProperty.call(card, key)) {
+                        item[key] = card[key];
+                    }
+                }
+
+                if (!item.source) item.source = 'tmdb';
+
+                Lampa.Activity.push({
+                    url: '',
+                    title: cardTitle(card),
+                    component: 'full',
+                    id: getCardId(card),
+                    method: 'tv' === card.media_type ? 'tv' : 'movie',
+                    card: item,
+                    page: 1
+                });
+            }
+        } catch (e) {
+            if (window.console && console.log) console.log(e);
         }
-        return url;
     }
 
     function favoriteList(type) {
-        if (!window.Lampa || !Lampa.Favorite ||
-            typeof Lampa.Favorite.get !== 'function') {
-            return [];
-        }
-
-        try {
-            var result = Lampa.Favorite.get({ type: type });
-
-            if (Object.prototype.toString.call(result) === '[object Array]') {
-                return result;
-            }
-
-            if (result && result.results &&
-                Object.prototype.toString.call(result.results) === '[object Array]') {
-                return result.results;
-            }
-        } catch (e) {}
-
-        return [];
-    }
-
-    function uniqueCards(cards) {
-        var seen = {};
         var result = [];
 
-        cards.forEach(function (card) {
-            if (!card) return;
+        try {
+            if (Lampa.Favorite && typeof Lampa.Favorite.get === 'function') {
+                var data = Lampa.Favorite.get(type);
 
-            var key = str(card.id) || cardTitle(card);
-            if (seen[key]) return;
-
-            seen[key] = true;
-            result.push(card);
-        });
+                if (Array.isArray(data)) result = data;
+                else if (data && Array.isArray(data.results)) result = data.results;
+            }
+        } catch (e) {}
 
         return result;
     }
 
-    function episodeInfo(card) {
-        var season = firstValue(card, [
-            'season_number', 'season', 'last_season'
-        ]);
-        var episode = firstValue(card, [
-            'episode_number', 'episode', 'last_episode'
-        ]);
-        var parts = [];
-
-        if (season !== '') parts.push('Сезон ' + season);
-        if (episode !== '') parts.push('Серия ' + episode);
-
-        return parts.join(' · ');
-    }
-
-    function addStyles() {
-        if (document.getElementById(STYLE_ID)) return;
-
-        var css = [
-            '.ysv3-page{',
-                'width:100%;max-width:100%;min-width:0;',
-                'box-sizing:border-box;padding:24px 0 48px;overflow:hidden;',
-            '}',
-            '.ysv3-header{padding:0 28px 20px;}',
-            '.ysv3-heading{font-size:2.2em;font-weight:600;}',
-            '.ysv3-subheading{opacity:.65;margin-top:5px;}',
-            '.ysv3-section{width:100%;min-width:0;margin:20px 0 30px;}',
-            '.ysv3-section-title{',
-                'font-size:1.45em;font-weight:600;',
-                'padding:0 28px;margin-bottom:12px;',
-            '}',
-            '.ysv3-row{',
-                'display:flex;flex-direction:row;align-items:stretch;',
-                'gap:14px;width:100%;max-width:100%;min-width:0;',
-                'box-sizing:border-box;overflow-x:auto;overflow-y:hidden;',
-                'padding:4px 28px 16px;',
-                '-webkit-overflow-scrolling:touch;scrollbar-width:none;',
-            '}',
-            '.ysv3-row::-webkit-scrollbar{display:none;}',
-            '.ysv3-card{',
-                'display:flex;flex-direction:row;align-items:flex-start;',
-                'flex:0 0 365px;width:365px;min-width:365px;max-width:365px;',
-                'gap:13px;padding:8px;box-sizing:border-box;',
-                'border-radius:8px;background:rgba(127,127,127,.08);',
-                'overflow:hidden;cursor:pointer;',
-            '}',
-            '.ysv3-poster{',
-                'position:relative;flex:0 0 105px;width:105px;height:158px;',
-                'border-radius:7px;overflow:hidden;',
-                'background:rgba(127,127,127,.16);',
-            '}',
-            '.ysv3-poster img{',
-                'display:block;width:100%;height:100%;object-fit:cover;',
-            '}',
-            '.ysv3-poster-placeholder{',
-                'position:absolute;inset:0;display:flex;align-items:center;',
-                'justify-content:center;text-align:center;padding:8px;',
-                'font-size:12px;opacity:.65;overflow-wrap:anywhere;',
-            '}',
-            '.ysv3-status{',
-                'position:absolute;top:6px;right:5px;z-index:2;',
-                'max-width:calc(100% - 10px);padding:4px 6px;',
-                'box-sizing:border-box;border-radius:5px;',
-                'background:#fff;color:#222;font-size:10px;font-weight:700;',
-                'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',
-            '}',
-            '.ysv3-episode{',
-                'position:absolute;left:5px;bottom:5px;z-index:2;',
-                'max-width:calc(100% - 10px);padding:4px 5px;',
-                'border-radius:4px;background:rgba(0,0,0,.82);color:#fff;',
-                'font-size:10px;overflow:hidden;text-overflow:ellipsis;',
-                'white-space:nowrap;',
-            '}',
-            '.ysv3-rating{',
-                'position:absolute;right:5px;bottom:5px;z-index:2;',
-                'padding:4px 5px;border-radius:4px;',
-                'background:rgba(0,0,0,.82);color:#fff;font-size:10px;',
-            '}',
-            '.ysv3-info{',
-                'flex:1 1 auto;width:0;min-width:0;',
-                'padding:2px 0 4px;box-sizing:border-box;',
-            '}',
-            '.ysv3-title{',
-                'font-size:14px;font-weight:600;line-height:1.35;',
-                'display:-webkit-box;-webkit-box-orient:vertical;',
-                '-webkit-line-clamp:3;overflow:hidden;',
-                'overflow-wrap:anywhere;',
-            '}',
-            '.ysv3-meta{',
-                'font-size:11px;line-height:1.45;opacity:.7;margin-top:6px;',
-                'display:-webkit-box;-webkit-box-orient:vertical;',
-                '-webkit-line-clamp:3;overflow:hidden;',
-            '}',
-            '.ysv3-description{',
-                'font-size:12px;line-height:1.45;opacity:.82;margin-top:7px;',
-                'display:-webkit-box;-webkit-box-orient:vertical;',
-                '-webkit-line-clamp:5;overflow:hidden;overflow-wrap:anywhere;',
-            '}',
-            '.ysv3-card.focus{outline:2px solid currentColor;}',
-            '.ysv3-empty{padding:10px 28px;opacity:.65;}',
-            '.ysv3-error{padding:14px 28px;line-height:1.5;}',
-            '@media(max-width:700px){',
-                '.ysv3-page{padding-top:16px;}',
-                '.ysv3-header{padding-left:16px;padding-right:16px;}',
-                '.ysv3-heading{font-size:1.8em;}',
-                '.ysv3-row{padding-left:16px;padding-right:16px;gap:10px;}',
-                '.ysv3-section-title,.ysv3-empty,.ysv3-error{',
-                    'padding-left:16px;padding-right:16px;',
-                '}',
-                '.ysv3-card{',
-                    'flex-basis:310px;width:310px;min-width:310px;max-width:310px;',
-                    'gap:10px;padding:7px;',
-                '}',
-                '.ysv3-poster{flex-basis:90px;width:90px;height:135px;}',
-                '.ysv3-description{-webkit-line-clamp:4;}',
-            '}'
-        ].join('');
-
-        var style = document.createElement('style');
-        style.id = STYLE_ID;
-        style.type = 'text/css';
-        style.appendChild(document.createTextNode(css));
-        (document.head || document.documentElement).appendChild(style);
+    function collectSections() {
+        return [
+            {
+                title: 'Продолжаю смотреть',
+                status: 'Смотрю',
+                items: favoriteList('wath')
+            },
+            {
+                title: 'Продолжить',
+                status: 'Смотрю',
+                items: favoriteList('cont')
+            },
+            {
+                title: 'Просмотренные',
+                status: 'Просмотрен',
+                items: favoriteList('viewed')
+            },
+            {
+                title: 'Избранное',
+                status: '',
+                items: favoriteList('like')
+            },
+            {
+                title: 'Буду смотреть',
+                status: '',
+                items: favoriteList('book')
+            },
+            {
+                title: 'История',
+                status: '',
+                items: favoriteList('hist')
+            }
+        ];
     }
 
     function makeCard(card, status) {
         var title = cardTitle(card);
-        var image = cardImage(card);
         var year = cardYear(card);
-        var genres = cardGenres(card);
         var description = cardDescription(card);
+        var image = cardImage(card);
         var rating = cardRating(card);
-        var episode = episodeInfo(card);
-        var meta = [];
+        var episode = cardEpisode(card);
 
-        if (year) meta.push(year);
-        if (genres) meta.push(genres);
+        var html = '<div class="summary-card">';
 
-        var item = $(
-            '<div class="ysv3-card selector">' +
-                '<div class="ysv3-poster">' +
-                    '<div class="ysv3-poster-placeholder">' +
-                        esc(title) +
-                    '</div>' +
-                '</div>' +
-                '<div class="ysv3-info">' +
-                    '<div class="ysv3-title">' + esc(title) + '</div>' +
-                    (meta.length ?
-                        '<div class="ysv3-meta">' +
-                            esc(meta.join(' · ')) +
-                        '</div>' : '') +
-                    (description ?
-                        '<div class="ysv3-description">' +
-                            esc(description) +
-                        '</div>' : '') +
-                '</div>' +
-            '</div>'
-        );
-
-        var poster = item.find('.ysv3-poster');
-        var placeholder = poster.find('.ysv3-poster-placeholder');
+        html += '<div class="summary-card__poster">';
 
         if (image) {
-            var img = $('<img loading="lazy">');
-            img.attr('src', image);
-            img.attr('alt', title);
-
-            img.on('load', function () {
-                placeholder.hide();
-            });
-
-            img.on('error', function () {
-                img.remove();
-                placeholder.show();
-            });
-
-            placeholder.hide();
-            poster.prepend(img);
+            html += '<img class="summary-card__image" src="' + escapeHtml(image) + '" alt="' + escapeHtml(title) + '" loading="lazy">';
+        } else {
+            html += '<div class="summary-card__placeholder">' + escapeHtml(title) + '</div>';
         }
 
         if (status) {
-            poster.append(
-                $('<div class="ysv3-status"></div>').text(status)
-            );
+            html += '<div class="summary-card__status">' + escapeHtml(status) + '</div>';
         }
 
         if (episode) {
-            poster.append(
-                $('<div class="ysv3-episode"></div>').text(episode)
-            );
+            html += '<div class="summary-card__episode">' + escapeHtml(episode) + '</div>';
         }
 
         if (rating) {
-            poster.append(
-                $('<div class="ysv3-rating"></div>').text('★ ' + rating)
-            );
+            html += '<div class="summary-card__rating">★ ' + escapeHtml(rating) + '</div>';
         }
 
-        function openCard() {
-            if (window.Lampa && Lampa.Router && Lampa.Router.call) {
-                Lampa.Router.call('full', card);
-            }
+        html += '</div>';
+
+        html += '<div class="summary-card__info">';
+        html += '<div class="summary-card__title">' + escapeHtml(title) + '</div>';
+
+        if (year) {
+            html += '<div class="summary-card__year">' + escapeHtml(year) + '</div>';
         }
 
-        item.on('hover:enter', openCard);
-        item.on('click', openCard);
+        if (description) {
+            html += '<div class="summary-card__description">' + escapeHtml(description) + '</div>';
+        }
 
-        return item;
+        html += '</div>';
+        html += '</div>';
+
+        return html;
     }
 
-    function renderSection(parent, title, cards, status) {
-        if (!cards || !cards.length) return;
+    function renderSection(section) {
+        var html = '<div class="summary-section">';
+        html += '<div class="summary-section__title">' + escapeHtml(section.title) + '</div>';
 
-        var section = $('<section class="ysv3-section"></section>');
-        section.append(
-            $('<div class="ysv3-section-title"></div>').text(title)
-        );
+        if (!section.items || !section.items.length) {
+            html += '<div class="summary-section__empty">Нет данных</div>';
+        } else {
+            html += '<div class="summary-row">';
 
-        var row = $('<div class="ysv3-row"></div>');
+            for (var i = 0; i < section.items.length; i++) {
+                html += makeCard(section.items[i], section.status);
+            }
 
-        cards.forEach(function (card) {
-            row.append(makeCard(card, status || ''));
-        });
+            html += '</div>';
+        }
 
-        section.append(row);
-        parent.append(section);
+        html += '</div>';
+
+        return html;
     }
 
     function SummaryScreen() {
-        var html = $(
-            '<div class="ysv3-page">' +
-                '<div class="ysv3-header">' +
-                    '<div class="ysv3-heading">Сводка</div>' +
-                    '<div class="ysv3-subheading">Твои фильмы и сериалы</div>' +
-                '</div>' +
-                '<div class="ysv3-content"></div>' +
-            '</div>'
-        );
-
-        function refresh() {
-            var content = html.find('.ysv3-content');
-            content.empty();
-
-            if (!window.Lampa || !Lampa.Favorite ||
-                typeof Lampa.Favorite.get !== 'function') {
-                content.append(
-                    $('<div class="ysv3-error"></div>').text(
-                        'В этой сборке Lampa недоступен API закладок.'
-                    )
-                );
-                return;
-            }
-
-            var watching = uniqueCards(
-                favoriteList('wath').concat(favoriteList('cont'))
-            );
-            var viewed = uniqueCards(
-                favoriteList('view').concat(favoriteList('viewed'))
-            );
-            var favorites = uniqueCards(favoriteList('like'));
-            var planned = uniqueCards(favoriteList('book'));
-            var history = uniqueCards(favoriteList('hist'));
-
-            renderSection(content, 'Смотрю', watching, 'Смотрю');
-            renderSection(content, 'Просмотрено', viewed, 'Просмотрен');
-            renderSection(content, 'Избранное', favorites, '');
-            renderSection(content, 'Буду смотреть', planned, '');
-            renderSection(content, 'История', history, '');
-
-            if (!content.children().length) {
-                content.append(
-                    $('<div class="ysv3-empty"></div>').text(
-                        'В списках пока нет карточек.'
-                    )
-                );
-            }
-        }
+        var self = this;
 
         this.create = function () {
             addStyles();
-            refresh();
-            return this.render();
+
+            self.activity.loader(false);
+            self.activity.rendered = true;
+
+            var sections = collectSections();
+            var html = '<div class="summary-screen">';
+
+            for (var i = 0; i < sections.length; i++) {
+                html += renderSection(sections[i]);
+            }
+
+            html += '</div>';
+
+            self.activity.render(html);
+
+            self.bindCards();
+        };
+
+        this.bindCards = function () {
+            var cards = self.activity.render().find('.summary-card');
+
+            cards.each(function (index) {
+                var sectionIndex = 0;
+                var cardIndex = index;
+                var node = this;
+
+                while (node && node.parentNode) {
+                    if (node.className && String(node.className).indexOf('summary-section') !== -1) {
+                        break;
+                    }
+                    node = node.parentNode;
+                }
+
+                var all = self.activity.render().find('.summary-card');
+                var cardNode = all[index];
+                if (!cardNode) return;
+
+                var row = cardNode.parentNode;
+                var sectionNode = row && row.parentNode;
+                var sectionNodes = self.activity.render().find('.summary-section');
+
+                for (var s = 0; s < sectionNodes.length; s++) {
+                    if (sectionNodes[s] === sectionNode) {
+                        sectionIndex = s;
+                        break;
+                    }
+                }
+
+                var sections = collectSections();
+                if (!sections[sectionIndex] || !sections[sectionIndex].items) return;
+
+                var item = sections[sectionIndex].items[cardIndex];
+                if (!item) {
+                    var localCards = sectionNode.querySelectorAll('.summary-card');
+                    var localIndex = 0;
+
+                    for (var j = 0; j < localCards.length; j++) {
+                        if (localCards[j] === cardNode) {
+                            localIndex = j;
+                            break;
+                        }
+                    }
+
+                    item = sections[sectionIndex].items[localIndex];
+                }
+
+                if (!item) return;
+
+                Lampa.Controller.enable('content');
+
+                cardNode.addEventListener('hover:enter', function () {
+                    openCard(item);
+                });
+
+                cardNode.addEventListener('click', function () {
+                    openCard(item);
+                });
+            });
         };
 
         this.start = function () {
-            refresh();
+            self.create();
         };
+
+        this.pause = function () {};
 
         this.stop = function () {};
 
         this.render = function () {
-            return html;
-        };
-
-        this.destroy = function () {
-            html.remove();
+            return '';
         };
     }
 
@@ -507,40 +399,32 @@
     }
 
     function init() {
-        if (!window.Lampa || !Lampa.Component ||
-            !Lampa.Activity || !Lampa.Menu) return;
+        if (!window.Lampa) return;
 
         addStyles();
 
-        if (!Lampa.Component.get(COMPONENT)) {
-            Lampa.Component.add(COMPONENT, SummaryScreen);
+        Lampa.Component.add(COMPONENT, SummaryScreen);
+
+        if (Lampa.Menu && typeof Lampa.Menu.addButton === 'function') {
+            Lampa.Menu.addButton({
+                title: MENU_TITLE,
+                icon: 'view-dashboard',
+                component: COMPONENT
+            });
         }
 
-        if (!window[PLUGIN_KEY + '_menu_added'] &&
-            typeof Lampa.Menu.addButton === 'function') {
-            window[PLUGIN_KEY + '_menu_added'] = true;
-            Lampa.Menu.addButton('view_module', MENU_TITLE, openSummary);
+        if (Lampa.Settings && Lampa.Settings.listener) {
+            Lampa.Settings.listener.follow('open', function () {
+                addStyles();
+            });
         }
     }
 
-    if (window.appready) {
+    if (window.Lampa && Lampa.Listener) {
         init();
-    } else if (window.Lampa && Lampa.Listener &&
-        typeof Lampa.Listener.follow === 'function') {
-        Lampa.Listener.follow('app', function (event) {
-            if (event.type === 'ready') init();
-        });
+    } else if (window.Lampa) {
+        init();
     } else {
-        var attempts = 0;
-        var wait = setInterval(function () {
-            attempts++;
-
-            if (window.Lampa && window.appready) {
-                clearInterval(wait);
-                init();
-            }
-
-            if (attempts >= 40) clearInterval(wait);
-        }, 500);
+        document.addEventListener('lampa:ready', init);
     }
 })();
