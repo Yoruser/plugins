@@ -1,48 +1,41 @@
 (function () {
     'use strict';
 
-    function makeLine(title) {
-        return $(
-            '<div class="yoruser-summary-line">' +
-                '<div class="yoruser-summary-line__title">' + title + '</div>' +
-                '<div class="yoruser-summary-line__cards"></div>' +
-            '</div>'
-        );
-    }
+    function makeCard(item) {
+        if (!item || !item.id || (!item.poster_path && !item.img && !item.poster)) return null;
 
-    // Основной путь — через Lampa.Card (тот же механизм, что на главной)
-    function makeCardViaLampa(item) {
-        var cardObj = new Lampa.Card(item, {});
+        try {
+            if (Lampa.Card) {
+                var cardObj = new Lampa.Card(item, {});
 
-        cardObj.onEnter = function (cardEl, data) {
-            Lampa.Activity.push({
-                component: 'full',
-                id: data.id,
-                method: data.name ? 'tv' : 'movie',
-                card: data
-            });
-        };
+                cardObj.onEnter = function (cardEl, data) {
+                    Lampa.Activity.push({
+                        component: 'full',
+                        id: data.id,
+                        method: data.name ? 'tv' : 'movie',
+                        card: data
+                    });
+                };
 
-        cardObj.onFocus = function (cardEl) {
-            window.__yoruser_summary_last = cardEl;
-        };
+                cardObj.onFocus = function (cardEl) {
+                    window.__yoruser_summary_last = cardEl;
+                };
 
-        cardObj.create();          // build() + image() + слушатели hover/visible
-        return cardObj.render(true); // DOM-элемент карточки
-    }
+                cardObj.create();
+                return cardObj.render(true);
+            }
+        } catch (e) {
+            console.warn('[Сводка] Lampa.Card не сработал:', e.message);
+        }
 
-    // Fallback — если Lampa.Card недоступен: Template + ручной img.src
-    function makeCardFallback(item) {
+        // Fallback
         item.release_year = ((item.release_date || item.first_air_date || '0000') + '').slice(0, 4);
-
         var card = Lampa.Template.get('card', item);
         var img = card.find('.card__img')[0] || card.find('img')[0];
-
         if (img && item.poster_path) {
             img.onerror = function () { img.src = './img/img_broken.svg'; };
             img.src = Lampa.Api.img(item.poster_path);
         }
-
         card.on('hover:focus', function () { window.__yoruser_summary_last = card[0]; });
         card.on('hover:enter', function () {
             Lampa.Activity.push({
@@ -50,27 +43,7 @@
                 method: item.name ? 'tv' : 'movie', card: item
             });
         });
-
         return card;
-    }
-
-    function makeCard(item) {
-        if (!item || !item.id || (!item.poster_path && !item.img && !item.poster)) return null;
-
-        try {
-            if (Lampa.Card) return makeCardViaLampa(item);
-        } catch (e) {
-            console.warn('[Сводка] Lampa.Card не сработал, fallback:', e.message);
-        }
-        return makeCardFallback(item);
-    }
-
-    function fill(line, items) {
-        var wrap = line.find('.yoruser-summary-line__cards');
-        (items || []).forEach(function (item) {
-            var card = makeCard(item);
-            if (card) wrap.append(card);
-        });
     }
 
     window.YoruserSummaryBlocks = {
@@ -90,18 +63,60 @@
                         });
                         if (!items.length) return;
 
-                        var line = makeLine(cat.title);
-                        fill(line, items);
-                        body.append(line);
+                        // Создаём строку через Lampa.Line (как на главной)
+                        if (Lampa.Line) {
+                            var line = new Lampa.Line({
+                                title: cat.title,
+                                items: items,
+                                params: {
+                                    items: {
+                                        mapping: 'line',
+                                        view: 7
+                                    }
+                                }
+                            });
+
+                            line.create();
+
+                            // Добавляем обработчики для карточек
+                            line.on('instance', function (item, data) {
+                                item.onEnter = function (cardEl, cardData) {
+                                    Lampa.Activity.push({
+                                        component: 'full',
+                                        id: cardData.id,
+                                        method: cardData.name ? 'tv' : 'movie',
+                                        card: cardData
+                                    });
+                                };
+                                item.onFocus = function (cardEl) {
+                                    window.__yoruser_summary_last = cardEl;
+                                };
+                            });
+
+                            body.append(line.render());
+                        } else {
+                            // Fallback: ручное создание
+                            var lineDiv = $(
+                                '<div class="yoruser-summary-line">' +
+                                    '<div class="yoruser-summary-line__title">' + cat.title + '</div>' +
+                                    '<div class="yoruser-summary-line__cards"></div>' +
+                                '</div>'
+                            );
+                            var wrap = lineDiv.find('.yoruser-summary-line__cards');
+                            items.forEach(function (item) {
+                                var card = makeCard(item);
+                                if (card) wrap.append(card);
+                            });
+                            body.append(lineDiv);
+                        }
                     });
 
-                    // КЛЮЧЕВОЙ ШАГ: запустить ленивую загрузку постеров,
-                    // как это делает Line/Main на главной странице
+                    // Запустить ленивую загрузку постеров
                     if (Lampa.Layer && Lampa.Layer.visible) {
                         Lampa.Layer.visible(body[0]);
                     }
 
-                    console.log('[Сводка] Готово, постеры запрошены через Layer.visible');
+                    console.log('[Сводка] Готово');
                     resolve();
                 }, function (error) {
                     console.error('[Сводка] Ошибка:', error);
