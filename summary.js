@@ -4,7 +4,7 @@
     var BASE = 'https://yoruser.github.io/plugins/summary/';
     var FILES = ['styles.js', 'blocks.js', 'core.js'];
     var LOADER_KEY = '__yoruser_summary_loader_v1';
-    var VERSION = '4'; // бампайте при каждом обновлении файлов
+    var VERSION = '5'; // бампайте при каждом обновлении файлов
 
     if (window[LOADER_KEY]) return;
     window[LOADER_KEY] = true;
