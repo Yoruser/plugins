@@ -2,47 +2,60 @@
 (function () {
     'use strict';
 
-    var PLUGIN_ID = 'yoruser_summary_v2';
-    var COMPONENT_ID = 'yoruser_summary_screen_v2';
-    var STYLE_ID = 'yoruser_summary_v2_style';
-    var MENU_ADDED = false;
+    var PLUGIN_KEY = 'yoruser_summary_standalone_v3';
+    var COMPONENT = 'yoruser_summary_screen_v3';
+    var STYLE_ID = 'yoruser_summary_standalone_style';
+    var MENU_TITLE = 'Сводка';
 
-    if (window[PLUGIN_ID]) return;
-    window[PLUGIN_ID] = true;
+    if (window[PLUGIN_KEY]) return;
+    window[PLUGIN_KEY] = true;
 
-    function text(value) {
+    function str(value) {
         if (value === undefined || value === null) return '';
-        return String(value).replace(/\s+/g, ' ').trim();
+        return String(value).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
     }
 
-    function htmlEscape(value) {
-        return text(value)
+    function esc(value) {
+        return str(value)
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
+            .replace(/'/g, '&#39;');
     }
 
-    function getTitle(card) {
-        return text(card.title || card.name || card.original_title ||
-            card.original_name || 'Без названия');
+    function firstValue(card, keys) {
+        var i;
+        for (i = 0; i < keys.length; i++) {
+            if (card[keys[i]] !== undefined &&
+                card[keys[i]] !== null &&
+                card[keys[i]] !== '') {
+                return card[keys[i]];
+            }
+        }
+        return '';
     }
 
-    function getYear(card) {
-        var date = card.release_date || card.first_air_date ||
-            card.release_year || card.year || '';
+    function cardTitle(card) {
+        return str(firstValue(card, [
+            'title', 'name', 'original_title', 'original_name'
+        ])) || 'Без названия';
+    }
+
+    function cardYear(card) {
+        var date = firstValue(card, [
+            'release_date', 'first_air_date', 'release_year', 'year'
+        ]);
         var match = String(date).match(/\d{4}/);
         return match ? match[0] : '';
     }
 
-    function getGenres(card) {
-        var genres = card.genres || card.genre || [];
+    function cardGenres(card) {
+        var genres = firstValue(card, ['genres', 'genre']);
         var result = [];
         var i;
 
         if (typeof genres === 'string') return genres;
-
         if (!genres || !genres.length) return '';
 
         for (i = 0; i < genres.length; i++) {
@@ -56,216 +69,250 @@
         return result.join(', ');
     }
 
-    function getRating(card) {
-        var rating = parseFloat(
-            card.vote_average ||
-            card.cub_hundred_rating ||
-            card.kp_rating ||
-            card.imdb_rating ||
-            card.rating ||
-            0
-        );
+    function cardDescription(card) {
+        return str(firstValue(card, [
+            'overview', 'description', 'plot'
+        ]));
+    }
 
-        if (!rating || rating < 0) return '';
+    function cardRating(card) {
+        var value = firstValue(card, [
+            'vote_average', 'kp_rating', 'imdb_rating',
+            'rating', 'cub_hundred_rating'
+        ]);
+        var rating = parseFloat(value);
 
-        /* Некоторые источники отдают рейтинг по шкале 100. */
-        if (rating > 10 && rating <= 100) {
-            rating = rating / 10;
-        }
+        if (!isFinite(rating) || rating <= 0) return '';
 
+        if (rating > 10 && rating <= 100) rating = rating / 10;
         if (rating > 10) return '';
 
         return rating.toFixed(1);
     }
 
-    function getDescription(card) {
-        return text(card.overview || card.description || card.plot || '');
-    }
+    /*
+     * Изображение:
+     * 1. Готовые URL из сохранённых закладок.
+     * 2. Штатный API Lampa для poster_path.
+     * 3. Штатный TMDB image API.
+     * 4. Прямой TMDB URL как запасной вариант.
+     */
+    function cardImage(card) {
+        var image = firstValue(card, [
+            'img', 'poster', 'image', 'poster_path'
+        ]);
+        var result = '';
+        var api;
 
-    function getImage(card) {
-        var image = card.poster_path || card.img ||
-            card.poster || card.image || '';
+        if (!image) {
+            if (card.card_data) {
+                return cardImage(card.card_data);
+            }
+            if (card.data) {
+                return cardImage(card.data);
+            }
+            return '';
+        }
 
-        if (!image) return '';
+        image = str(image);
 
-        if (/^(https?:)?\/\//i.test(image) || image.indexOf('data:') === 0) {
+        if (/^(https?:)?\/\//i.test(image)) {
+            if (image.indexOf('//') === 0) {
+                return (window.location.protocol || 'https:') + image;
+            }
             return image;
+        }
+
+        if (/^data:/i.test(image)) return image;
+
+        if (window.Lampa && Lampa.Api && Lampa.Api.img) {
+            try {
+                result = Lampa.Api.img(image);
+                if (validImageUrl(result)) return normalizeUrl(result);
+            } catch (e) {}
         }
 
         if (window.Lampa && Lampa.TMDB && Lampa.TMDB.image) {
             try {
-                return Lampa.TMDB.image(image, 'w342');
-            } catch (e) {}
+                result = Lampa.TMDB.image(image, 'w500');
+                if (validImageUrl(result)) return normalizeUrl(result);
+            } catch (e2) {}
         }
 
-        return image;
+        if (image.charAt(0) === '/') {
+            return 'https://image.tmdb.org/t/p/w500' + image;
+        }
+
+        return '';
     }
 
-    function getEpisode(card) {
-        var season = card.season_number;
-        var episode = card.episode_number;
-
-        if (season === undefined) season = card.season;
-        if (episode === undefined) episode = card.episode;
-
-        var result = [];
-
-        if (season !== undefined && season !== null && season !== '') {
-            result.push('С' + season);
-        }
-
-        if (episode !== undefined && episode !== null && episode !== '') {
-            result.push('Э' + episode);
-        }
-
-        return result.join(' · ');
+    function validImageUrl(url) {
+        return typeof url === 'string' &&
+            (/^https?:\/\//i.test(url) || url.indexOf('//') === 0);
     }
 
-    function getFavoriteCards(type) {
-        if (!window.Lampa || !Lampa.Favorite || !Lampa.Favorite.get) {
+    function normalizeUrl(url) {
+        if (typeof url !== 'string') return '';
+        if (url.indexOf('//') === 0) {
+            return (window.location.protocol || 'https:') + url;
+        }
+        return url;
+    }
+
+    function favoriteList(type) {
+        if (!window.Lampa || !Lampa.Favorite ||
+            typeof Lampa.Favorite.get !== 'function') {
             return [];
         }
 
         try {
             var result = Lampa.Favorite.get({ type: type });
-            return result && result.length ? result : [];
-        } catch (e) {
-            return [];
-        }
-    }
 
-    function getCardsForWatching() {
-        var history = getFavoriteCards('history');
-        var viewed = getFavoriteCards('viewed');
-        var thrown = getFavoriteCards('thrown');
+            if (Object.prototype.toString.call(result) === '[object Array]') {
+                return result;
+            }
 
-        return history.filter(function (card) {
-            var isViewed = viewed.some(function (item) {
-                return String(item.id) === String(card.id);
-            });
-
-            var isThrown = thrown.some(function (item) {
-                return String(item.id) === String(card.id);
-            });
-
-            return !isViewed && !isThrown;
-        });
-    }
-
-    function getStatus(card) {
-        if (!window.Lampa || !Lampa.Favorite || !Lampa.Favorite.check) {
-            return '';
-        }
-
-        try {
-            var status = Lampa.Favorite.check(card);
-
-            if (status.viewed) return 'Просмотрен';
-            if (status.continued) return 'Смотрю';
-            if (status.look) return 'Смотрю';
+            if (result && result.results &&
+                Object.prototype.toString.call(result.results) === '[object Array]') {
+                return result.results;
+            }
         } catch (e) {}
 
-        return '';
+        return [];
+    }
+
+    function uniqueCards(cards) {
+        var seen = {};
+        var result = [];
+
+        cards.forEach(function (card) {
+            if (!card) return;
+
+            var key = str(card.id) || cardTitle(card);
+            if (seen[key]) return;
+
+            seen[key] = true;
+            result.push(card);
+        });
+
+        return result;
+    }
+
+    function episodeInfo(card) {
+        var season = firstValue(card, [
+            'season_number', 'season', 'last_season'
+        ]);
+        var episode = firstValue(card, [
+            'episode_number', 'episode', 'last_episode'
+        ]);
+        var parts = [];
+
+        if (season !== '') parts.push('Сезон ' + season);
+        if (episode !== '') parts.push('Серия ' + episode);
+
+        return parts.join(' · ');
     }
 
     function addStyles() {
         if (document.getElementById(STYLE_ID)) return;
 
         var css = [
-            '.ys-summary-page{',
-                'display:block;width:100%;max-width:100%;min-width:0;',
-                'box-sizing:border-box;padding:24px 0 50px;overflow:hidden;',
+            '.ysv3-page{',
+                'width:100%;max-width:100%;min-width:0;',
+                'box-sizing:border-box;padding:24px 0 48px;overflow:hidden;',
             '}',
-            '.ys-summary-inner{',
-                'width:100%;max-width:1500px;min-width:0;',
-                'box-sizing:border-box;margin:0 auto;',
+            '.ysv3-header{padding:0 28px 20px;}',
+            '.ysv3-heading{font-size:2.2em;font-weight:600;}',
+            '.ysv3-subheading{opacity:.65;margin-top:5px;}',
+            '.ysv3-section{width:100%;min-width:0;margin:20px 0 30px;}',
+            '.ysv3-section-title{',
+                'font-size:1.45em;font-weight:600;',
+                'padding:0 28px;margin-bottom:12px;',
             '}',
-            '.ys-summary-header{padding:0 28px 20px;}',
-            '.ys-summary-heading{font-size:2.2em;font-weight:600;}',
-            '.ys-summary-subheading{opacity:.65;margin-top:5px;}',
-            '.ys-summary-section{width:100%;min-width:0;margin:20px 0 30px;}',
-            '.ys-summary-section-title{',
-                'font-size:1.45em;font-weight:600;padding:0 28px;',
-                'margin-bottom:12px;',
-            '}',
-            '.ys-summary-section-note{',
-                'font-size:.9em;opacity:.6;padding:0 28px;margin-top:-5px;',
-                'margin-bottom:12px;',
-            '}',
-            '.ys-summary-row{',
-                'display:flex;flex-direction:row;align-items:flex-start;',
-                'gap:16px;width:100%;max-width:100%;min-width:0;',
+            '.ysv3-row{',
+                'display:flex;flex-direction:row;align-items:stretch;',
+                'gap:14px;width:100%;max-width:100%;min-width:0;',
                 'box-sizing:border-box;overflow-x:auto;overflow-y:hidden;',
-                'padding:4px 28px 16px;scrollbar-width:none;',
-                '-webkit-overflow-scrolling:touch;',
+                'padding:4px 28px 16px;',
+                '-webkit-overflow-scrolling:touch;scrollbar-width:none;',
             '}',
-            '.ys-summary-row::-webkit-scrollbar{display:none;}',
-            '.ys-summary-card{',
-                'flex:0 0 175px;width:175px;min-width:175px;max-width:175px;',
-                'box-sizing:border-box;overflow:hidden;border-radius:8px;',
-                'cursor:pointer;',
+            '.ysv3-row::-webkit-scrollbar{display:none;}',
+            '.ysv3-card{',
+                'display:flex;flex-direction:row;align-items:flex-start;',
+                'flex:0 0 365px;width:365px;min-width:365px;max-width:365px;',
+                'gap:13px;padding:8px;box-sizing:border-box;',
+                'border-radius:8px;background:rgba(127,127,127,.08);',
+                'overflow:hidden;cursor:pointer;',
             '}',
-            '.ys-summary-poster{',
-                'position:relative;width:100%;aspect-ratio:2/3;',
-                'overflow:hidden;border-radius:8px;',
-                'background:rgba(127,127,127,.15);',
+            '.ysv3-poster{',
+                'position:relative;flex:0 0 105px;width:105px;height:158px;',
+                'border-radius:7px;overflow:hidden;',
+                'background:rgba(127,127,127,.16);',
             '}',
-            '.ys-summary-poster img{',
+            '.ysv3-poster img{',
                 'display:block;width:100%;height:100%;object-fit:cover;',
             '}',
-            '.ys-summary-no-image{',
+            '.ysv3-poster-placeholder{',
                 'position:absolute;inset:0;display:flex;align-items:center;',
-                'justify-content:center;text-align:center;padding:12px;',
-                'font-size:13px;opacity:.6;',
+                'justify-content:center;text-align:center;padding:8px;',
+                'font-size:12px;opacity:.65;overflow-wrap:anywhere;',
             '}',
-            '.ys-summary-status{',
-                'position:absolute;top:7px;right:7px;z-index:3;',
-                'max-width:calc(100% - 14px);box-sizing:border-box;',
-                'padding:5px 7px;border-radius:6px;',
-                'background:rgba(255,255,255,.95);color:#202020;',
-                'font-size:10px;font-weight:700;line-height:1.2;',
+            '.ysv3-status{',
+                'position:absolute;top:6px;right:5px;z-index:2;',
+                'max-width:calc(100% - 10px);padding:4px 6px;',
+                'box-sizing:border-box;border-radius:5px;',
+                'background:#fff;color:#222;font-size:10px;font-weight:700;',
                 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',
             '}',
-            '.ys-summary-episode{',
-                'position:absolute;left:7px;bottom:7px;z-index:3;',
-                'padding:4px 6px;border-radius:5px;',
-                'background:rgba(0,0,0,.8);color:#fff;font-size:11px;',
+            '.ysv3-episode{',
+                'position:absolute;left:5px;bottom:5px;z-index:2;',
+                'max-width:calc(100% - 10px);padding:4px 5px;',
+                'border-radius:4px;background:rgba(0,0,0,.82);color:#fff;',
+                'font-size:10px;overflow:hidden;text-overflow:ellipsis;',
+                'white-space:nowrap;',
             '}',
-            '.ys-summary-rating{',
-                'position:absolute;right:7px;bottom:7px;z-index:3;',
-                'padding:4px 6px;border-radius:5px;',
-                'background:rgba(0,0,0,.8);color:#fff;font-size:11px;',
+            '.ysv3-rating{',
+                'position:absolute;right:5px;bottom:5px;z-index:2;',
+                'padding:4px 5px;border-radius:4px;',
+                'background:rgba(0,0,0,.82);color:#fff;font-size:10px;',
             '}',
-            '.ys-summary-card-info{padding:9px 2px 3px;white-space:normal;}',
-            '.ys-summary-card-title{',
+            '.ysv3-info{',
+                'flex:1 1 auto;width:0;min-width:0;',
+                'padding:2px 0 4px;box-sizing:border-box;',
+            '}',
+            '.ysv3-title{',
                 'font-size:14px;font-weight:600;line-height:1.35;',
-                'max-height:2.7em;overflow:hidden;',
+                'display:-webkit-box;-webkit-box-orient:vertical;',
+                '-webkit-line-clamp:3;overflow:hidden;',
+                'overflow-wrap:anywhere;',
             '}',
-            '.ys-summary-card-meta{',
-                'font-size:11px;line-height:1.4;opacity:.7;margin-top:4px;',
-                'max-height:2.8em;overflow:hidden;',
-            '}',
-            '.ys-summary-card-description{',
-                'font-size:12px;line-height:1.4;opacity:.8;margin-top:5px;',
+            '.ysv3-meta{',
+                'font-size:11px;line-height:1.45;opacity:.7;margin-top:6px;',
                 'display:-webkit-box;-webkit-box-orient:vertical;',
                 '-webkit-line-clamp:3;overflow:hidden;',
             '}',
-            '.ys-summary-card.focus .ys-summary-poster{',
-                'outline:3px solid currentColor;outline-offset:-3px;',
+            '.ysv3-description{',
+                'font-size:12px;line-height:1.45;opacity:.82;margin-top:7px;',
+                'display:-webkit-box;-webkit-box-orient:vertical;',
+                '-webkit-line-clamp:5;overflow:hidden;overflow-wrap:anywhere;',
             '}',
-            '.ys-summary-empty{padding:10px 28px;opacity:.6;font-size:14px;}',
-            '.ys-summary-loading{padding:12px 28px;opacity:.65;}',
-            '.ys-summary-error{padding:20px 28px;opacity:.8;}',
-            '.activity__body{max-width:100%;min-width:0;box-sizing:border-box;}',
+            '.ysv3-card.focus{outline:2px solid currentColor;}',
+            '.ysv3-empty{padding:10px 28px;opacity:.65;}',
+            '.ysv3-error{padding:14px 28px;line-height:1.5;}',
             '@media(max-width:700px){',
-                '.ys-summary-header{padding-left:16px;padding-right:16px;}',
-                '.ys-summary-heading{font-size:1.8em;}',
-                '.ys-summary-row{padding-left:16px;padding-right:16px;gap:12px;}',
-                '.ys-summary-card{flex-basis:145px;width:145px;min-width:145px;max-width:145px;}',
-                '.ys-summary-section-title,.ys-summary-section-note,',
-                '.ys-summary-empty,.ys-summary-loading,.ys-summary-error{',
+                '.ysv3-page{padding-top:16px;}',
+                '.ysv3-header{padding-left:16px;padding-right:16px;}',
+                '.ysv3-heading{font-size:1.8em;}',
+                '.ysv3-row{padding-left:16px;padding-right:16px;gap:10px;}',
+                '.ysv3-section-title,.ysv3-empty,.ysv3-error{',
                     'padding-left:16px;padding-right:16px;',
                 '}',
+                '.ysv3-card{',
+                    'flex-basis:310px;width:310px;min-width:310px;max-width:310px;',
+                    'gap:10px;padding:7px;',
+                '}',
+                '.ysv3-poster{flex-basis:90px;width:90px;height:135px;}',
+                '.ysv3-description{-webkit-line-clamp:4;}',
             '}'
         ].join('');
 
@@ -276,44 +323,42 @@
         (document.head || document.documentElement).appendChild(style);
     }
 
-    function createCard(card, statusText) {
-        var title = getTitle(card);
-        var image = getImage(card);
-        var year = getYear(card);
-        var genres = getGenres(card);
-        var description = getDescription(card);
-        var rating = getRating(card);
-        var episode = getEpisode(card);
-
+    function makeCard(card, status) {
+        var title = cardTitle(card);
+        var image = cardImage(card);
+        var year = cardYear(card);
+        var genres = cardGenres(card);
+        var description = cardDescription(card);
+        var rating = cardRating(card);
+        var episode = episodeInfo(card);
         var meta = [];
+
         if (year) meta.push(year);
         if (genres) meta.push(genres);
 
         var item = $(
-            '<div class="ys-summary-card selector">' +
-                '<div class="ys-summary-poster">' +
-                    '<div class="ys-summary-no-image">' +
-                        htmlEscape(title) +
+            '<div class="ysv3-card selector">' +
+                '<div class="ysv3-poster">' +
+                    '<div class="ysv3-poster-placeholder">' +
+                        esc(title) +
                     '</div>' +
                 '</div>' +
-                '<div class="ys-summary-card-info">' +
-                    '<div class="ys-summary-card-title">' +
-                        htmlEscape(title) +
-                    '</div>' +
+                '<div class="ysv3-info">' +
+                    '<div class="ysv3-title">' + esc(title) + '</div>' +
                     (meta.length ?
-                        '<div class="ys-summary-card-meta">' +
-                            htmlEscape(meta.join(' · ')) +
+                        '<div class="ysv3-meta">' +
+                            esc(meta.join(' · ')) +
                         '</div>' : '') +
                     (description ?
-                        '<div class="ys-summary-card-description">' +
-                            htmlEscape(description) +
+                        '<div class="ysv3-description">' +
+                            esc(description) +
                         '</div>' : '') +
                 '</div>' +
             '</div>'
         );
 
-        var poster = item.find('.ys-summary-poster');
-        var noImage = poster.find('.ys-summary-no-image');
+        var poster = item.find('.ysv3-poster');
+        var placeholder = poster.find('.ysv3-poster-placeholder');
 
         if (image) {
             var img = $('<img loading="lazy">');
@@ -321,33 +366,33 @@
             img.attr('alt', title);
 
             img.on('load', function () {
-                noImage.hide();
+                placeholder.hide();
             });
 
             img.on('error', function () {
                 img.remove();
-                noImage.show();
+                placeholder.show();
             });
 
-            noImage.hide();
+            placeholder.hide();
             poster.prepend(img);
         }
 
-        if (statusText) {
+        if (status) {
             poster.append(
-                $('<div class="ys-summary-status"></div>').text(statusText)
+                $('<div class="ysv3-status"></div>').text(status)
             );
         }
 
         if (episode) {
             poster.append(
-                $('<div class="ys-summary-episode"></div>').text(episode)
+                $('<div class="ysv3-episode"></div>').text(episode)
             );
         }
 
         if (rating) {
             poster.append(
-                $('<div class="ys-summary-rating"></div>').text('★ ' + rating)
+                $('<div class="ysv3-rating"></div>').text('★ ' + rating)
             );
         }
 
@@ -363,111 +408,69 @@
         return item;
     }
 
-    function renderSection(container, title, note, cards, statusMode) {
+    function renderSection(parent, title, cards, status) {
         if (!cards || !cards.length) return;
 
-        var section = $('<div class="ys-summary-section"></div>');
+        var section = $('<section class="ysv3-section"></section>');
         section.append(
-            $('<div class="ys-summary-section-title"></div>').text(title)
+            $('<div class="ysv3-section-title"></div>').text(title)
         );
 
-        if (note) {
-            section.append(
-                $('<div class="ys-summary-section-note"></div>').text(note)
-            );
-        }
-
-        var row = $('<div class="ys-summary-row"></div>');
+        var row = $('<div class="ysv3-row"></div>');
 
         cards.forEach(function (card) {
-            var status = '';
-
-            if (statusMode) {
-                status = statusMode === 'watch' ? 'Смотрю' : 'Просмотрен';
-            } else {
-                status = getStatus(card);
-            }
-
-            row.append(createCard(card, status));
+            row.append(makeCard(card, status || ''));
         });
 
         section.append(row);
-        container.append(section);
+        parent.append(section);
     }
 
     function SummaryScreen() {
         var html = $(
-            '<div class="ys-summary-page">' +
-                '<div class="ys-summary-inner">' +
-                    '<div class="ys-summary-header">' +
-                        '<div class="ys-summary-heading">Сводка</div>' +
-                        '<div class="ys-summary-subheading">' +
-                            'Твои фильмы и сериалы' +
-                        '</div>' +
-                    '</div>' +
-                    '<div class="ys-summary-content">' +
-                        '<div class="ys-summary-loading">' +
-                            'Загружаем твою коллекцию…' +
-                        '</div>' +
-                    '</div>' +
+            '<div class="ysv3-page">' +
+                '<div class="ysv3-header">' +
+                    '<div class="ysv3-heading">Сводка</div>' +
+                    '<div class="ysv3-subheading">Твои фильмы и сериалы</div>' +
                 '</div>' +
+                '<div class="ysv3-content"></div>' +
             '</div>'
         );
 
         function refresh() {
-            var content = html.find('.ys-summary-content');
+            var content = html.find('.ysv3-content');
             content.empty();
 
-            if (!window.Lampa || !Lampa.Favorite || !Lampa.Favorite.get) {
+            if (!window.Lampa || !Lampa.Favorite ||
+                typeof Lampa.Favorite.get !== 'function') {
                 content.append(
-                    $('<div class="ys-summary-error"></div>').text(
-                        'Не удалось получить данные Lampa. Проверь, что плагин запущен после загрузки приложения.'
+                    $('<div class="ysv3-error"></div>').text(
+                        'В этой сборке Lampa недоступен API закладок.'
                     )
                 );
                 return;
             }
 
-            var watching = getCardsForWatching();
-            var viewed = getFavoriteCards('viewed');
-            var favorites = getFavoriteCards('like');
-            var planned = getFavoriteCards('book');
-
-            renderSection(
-                content,
-                'Смотрю',
-                'Продолжение из истории просмотра',
-                watching,
-                'watch'
+            var watching = uniqueCards(
+                favoriteList('wath').concat(favoriteList('cont'))
             );
-
-            renderSection(
-                content,
-                'Просмотрено',
-                'Отмеченные как просмотренные',
-                viewed,
-                'viewed'
+            var viewed = uniqueCards(
+                favoriteList('view').concat(favoriteList('viewed'))
             );
+            var favorites = uniqueCards(favoriteList('like'));
+            var planned = uniqueCards(favoriteList('book'));
+            var history = uniqueCards(favoriteList('hist'));
 
-            renderSection(
-                content,
-                'Избранное',
-                'Карточки из избранного',
-                favorites,
-                ''
-            );
-
-            renderSection(
-                content,
-                'Буду смотреть',
-                'Сохранённые на потом',
-                planned,
-                ''
-            );
+            renderSection(content, 'Смотрю', watching, 'Смотрю');
+            renderSection(content, 'Просмотрено', viewed, 'Просмотрен');
+            renderSection(content, 'Избранное', favorites, '');
+            renderSection(content, 'Буду смотреть', planned, '');
+            renderSection(content, 'История', history, '');
 
             if (!content.children().length) {
                 content.append(
-                    $('<div class="ys-summary-empty"></div>').text(
-                        'Пока здесь нет карточек. Добавь фильмы или сериалы в историю, избранное или список просмотра.'
+                    $('<div class="ysv3-empty"></div>').text(
+                        'В списках пока нет карточек.'
                     )
                 );
             }
@@ -479,56 +482,51 @@
             return this.render();
         };
 
-        this.render = function () {
-            return html;
-        };
-
         this.start = function () {
             refresh();
         };
 
         this.stop = function () {};
 
+        this.render = function () {
+            return html;
+        };
+
         this.destroy = function () {
             html.remove();
         };
     }
 
-    function addMenuItem() {
-        if (MENU_ADDED) return;
-        if (!window.Lampa || !Lampa.Menu || !Lampa.Menu.addButton) return;
-
-        MENU_ADDED = true;
-
-        Lampa.Menu.addButton(
-            'view_module',
-            'Сводка',
-            function () {
-                Lampa.Activity.push({
-                    url: '',
-                    title: 'Сводка',
-                    component: COMPONENT_ID,
-                    page: 1
-                });
-            }
-        );
+    function openSummary() {
+        Lampa.Activity.push({
+            url: '',
+            title: MENU_TITLE,
+            component: COMPONENT,
+            page: 1
+        });
     }
 
     function init() {
-        if (!window.Lampa || !Lampa.Component || !Lampa.Activity) return;
+        if (!window.Lampa || !Lampa.Component ||
+            !Lampa.Activity || !Lampa.Menu) return;
 
         addStyles();
 
-        if (!Lampa.Component.get(COMPONENT_ID)) {
-            Lampa.Component.add(COMPONENT_ID, SummaryScreen);
+        if (!Lampa.Component.get(COMPONENT)) {
+            Lampa.Component.add(COMPONENT, SummaryScreen);
         }
 
-        addMenuItem();
+        if (!window[PLUGIN_KEY + '_menu_added'] &&
+            typeof Lampa.Menu.addButton === 'function') {
+            window[PLUGIN_KEY + '_menu_added'] = true;
+            Lampa.Menu.addButton('view_module', MENU_TITLE, openSummary);
+        }
     }
 
     if (window.appready) {
         init();
-    } else if (window.Lampa && Lampa.Listener && Lampa.Listener.follow) {
+    } else if (window.Lampa && Lampa.Listener &&
+        typeof Lampa.Listener.follow === 'function') {
         Lampa.Listener.follow('app', function (event) {
             if (event.type === 'ready') init();
         });
@@ -542,7 +540,7 @@
                 init();
             }
 
-            if (attempts > 40) clearInterval(wait);
+            if (attempts >= 40) clearInterval(wait);
         }, 500);
     }
 })();
