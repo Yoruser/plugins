@@ -13,21 +13,29 @@
         }
 
         var css = [
-            /* Основной фон */
+            /* Основной фон приложения */
             'html, body, #app {',
             '  background: #f3f5f9 !important;',
             '  color: #20232b !important;',
             '}',
 
-            /* Левое меню */
+            /* Левое меню: фон в тон экрану */
             '.menu, .menu__list, .menu__body,',
-            '.menu__content, .menu__layer {',
-            '  background: #ffffff !important;',
+            '.menu__content, .menu__layer,',
+            '.menu__left, .menu__right {',
+            '  background: #f3f5f9 !important;',
+            '  background-color: #f3f5f9 !important;',
+            '  color: #303746 !important;',
+            '  box-shadow: none !important;',
+            '}',
+
+            /* Убираем белые подложки у пунктов */
+            '.menu__item, .menu__item > div {',
+            '  background-color: transparent !important;',
             '  color: #303746 !important;',
             '}',
 
-            /* Текст меню */
-            '.menu__item, .menu__item > div,',
+            /* Текст пунктов меню */
             '.menu__item span, .menu__item i,',
             '.menu__item b, .menu__item strong {',
             '  color: #303746 !important;',
@@ -46,7 +54,8 @@
             /* Активный пункт меню */
             '.menu__item.focus, .menu__item.hover,',
             '.menu__item.traverse {',
-            '  background: #e4edfc !important;',
+            '  background: #e1e9f5 !important;',
+            '  background-color: #e1e9f5 !important;',
             '  color: #145fc0 !important;',
             '  border-radius: 8px;',
             '}',
@@ -61,21 +70,23 @@
             '}',
 
             /* Верхняя панель */
-            '.head, .head__body, .head__action,',
-            '.head__action svg, .head__action svg path {',
+            '.head, .head__body, .head__action {',
+            '  color: #303746 !important;',
+            '}',
+
+            '.head svg, .head svg path {',
             '  color: #303746 !important;',
             '  fill: currentColor !important;',
             '  stroke: currentColor !important;',
             '}',
 
-            /* Заголовки разделов */
+            /* Заголовки и карточки */
             '.items-line__head, .items-line__title,',
             '.card__title, .full-start__title,',
             '.settings-param__name, .settings-param__descr {',
             '  color: #20232b !important;',
             '}',
 
-            /* Карточки */
             '.card__view {',
             '  border-radius: 9px;',
             '  overflow: hidden;',
@@ -86,7 +97,7 @@
             '  outline-offset: 2px;',
             '}',
 
-            /* Настройки и диалоговые окна */
+            /* Настройки и окна */
             '.settings, .settings__content,',
             '.settings__body, .modal, .modal__content,',
             '.selectbox, .selectbox__content {',
@@ -104,7 +115,7 @@
             '  border-color: #d5dbe5 !important;',
             '}',
 
-            /* Светлые разделители */
+            /* Разделители */
             'hr, .divider {',
             '  border-color: #e1e5ec !important;',
             '}'
