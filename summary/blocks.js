@@ -44,18 +44,18 @@
     window.YoruserSummaryBlocks = {
         render: function (body) {
             console.log('[Сводка] Начинаем загрузку блоков...');
-            console.log('[Сводка] Lampa.Api:', !!Lampa.Api);
-            console.log('[Сводка] Lampa.Api.main:', typeof Lampa.Api.main);
 
             return new Promise(function (resolve, reject) {
                 Lampa.Api.main({ page: 1 }, function (data) {
                     console.log('[Сводка] Данные получены:', data);
-                    console.log('[Сводка] data.results:', data.results);
-                    console.log('[Сводка] Количество категорий:', (data.results || []).length);
+                    console.log('[Сводка] Тип данных:', Array.isArray(data) ? 'массив' : typeof data);
 
                     body.empty();
 
-                    var categories = data.results || [];
+                    // data — это массив категорий [{title, results}, ...]
+                    var categories = Array.isArray(data) ? data : (data.results || []);
+                    console.log('[Сводка] Количество категорий:', categories.length);
+
                     categories.forEach(function (cat, index) {
                         console.log('[Сводка] Категория ' + index + ':', cat.title, 'элементов:', (cat.results || cat.items || []).length);
                         var line = makeLine(cat.title);
