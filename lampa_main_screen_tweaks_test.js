@@ -149,14 +149,12 @@
         if (!window.Lampa || !Lampa.SettingsApi) return;
 
         try {
-            if (!Lampa.SettingsApi.getComponent(PLUGIN)) {
-                Lampa.SettingsApi.addComponent({
-                    component: PLUGIN,
-                    name: 'Главный экран — тест',
-                    icon: '<svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h18v3H3zm0 6h11v3H3zm0 6h18v3H3z"/></svg>',
-                    after: 'interface'
-                });
-            }
+            Lampa.SettingsApi.addComponent({
+                component: PLUGIN,
+                name: 'Главный экран — тест',
+                icon: '<svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h18v3H3zm0 6h11v3H3zm0 6h18v3H3z"/></svg>',
+                after: 'interface'
+            });
 
             var settings = [
                 {
