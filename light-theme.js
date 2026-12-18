@@ -12,7 +12,7 @@
         }
 
         var css = [
-            /* Базовый фон приложения */
+            /* Основной фон */
             'html, body, #app {',
             '  background-color: #f3f5f9 !important;',
             '  color: #303746 !important;',
@@ -21,25 +21,25 @@
             /* Основной текст */
             'body, #app,',
             '.items-line__head, .items-line__title,',
-            '.card__title, .full-start__title,',
-            '.settings-param__name, .settings-param__descr {',
+            '.card__title, .full-start__title {',
             '  color: #303746;',
             '}',
 
-            /* Левое меню: не создаём отдельный фон */
+            /* Левое меню: прозрачный фон */
             '.menu, .menu__list, .menu__body,',
             '.menu__content, .menu__layer, .menu__left {',
             '  background-color: transparent !important;',
             '  color: #303746 !important;',
             '}',
 
-            /* Текст и иконки меню */
+            /* Пункты левого меню */
             '.menu__item, .menu__item span,',
             '.menu__item i, .menu__item b,',
             '.menu__item strong {',
             '  color: #303746 !important;',
             '}',
 
+            /* Иконки левого меню */
             '.menu__item svg, .menu__item svg path,',
             '.menu__item svg circle, .menu__item svg rect,',
             '.menu__item svg polygon, .menu__item svg line,',
@@ -49,7 +49,7 @@
             '  stroke: currentColor !important;',
             '}',
 
-            /* Выбранный пункт меню */
+            /* Активный пункт */
             '.menu__item.focus, .menu__item.hover,',
             '.menu__item.traverse {',
             '  background-color: #e1e9f5 !important;',
@@ -92,15 +92,31 @@
             '  color: #737d8d !important;',
             '}',
 
-            /* Текст настроек без изменения фона и размеров панелей */
-            '.settings, .settings-param,',
-            '.settings-param__name, .settings-param__value,',
-            '.settings-param__descr, .settings-folder,',
-            '.settings-folder__title, .selectbox__item {',
+            /* Панель настроек */
+            '.settings, .settings__content, .settings__body,',
+            '.settings__window, .settings__panel,',
+            '.settings .scroll__body, .settings .scroll__content {',
+            '  background-color: #e7ebf2 !important;',
             '  color: #303746 !important;',
             '}',
 
-            /* Поля ввода настроек */
+            /* Текст настроек */
+            '.settings-param, .settings-param__name,',
+            '.settings-param__value, .settings-param__descr,',
+            '.settings-folder, .settings-folder__title,',
+            '.selectbox__item {',
+            '  color: #303746 !important;',
+            '}',
+
+            /* Иконки настроек */
+            '.settings svg, .settings svg path,',
+            '.settings i, .settings .icon {',
+            '  color: #303746 !important;',
+            '  fill: currentColor !important;',
+            '  stroke: currentColor !important;',
+            '}',
+
+            /* Поля настроек */
             '.settings input, .settings textarea,',
             '.settings select {',
             '  background-color: #ffffff !important;',
@@ -108,7 +124,7 @@
             '  border-color: #cbd3df !important;',
             '}',
 
-            /* Мягкая рамка фокуса карточки */
+            /* Карточки */
             '.card.focus .card__view {',
             '  outline: 2px solid #2687ed;',
             '  outline-offset: 2px;',
