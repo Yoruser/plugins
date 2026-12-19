@@ -1,63 +1,76 @@
+/**
+ * Plugin: Interface Fix
+ *   v4.3 — к фиксам v4.2 добавлено:
+ *   3. Быстрое меню в правой зоне шапки карточки (.full-start):
+ *      пункты ведут в «Избранное» и «Историю».
+ *
+ *   Автор: yoruser | Лицензия: MIT
+ */
 (function () {
     'use strict';
     if (typeof Lampa === 'undefined') return;
 
-    // ============================================================
-    // 1. СТИЛИ: скрытие блока «Сейчас смотрят»
-    // ============================================================
     var HIDE_CLS = 'iface-hidden-line';
-    var HIDE_STYLE_ID = 'iface_fix_hide_style';
-    if (!document.getElementById(HIDE_STYLE_ID)) {
-        var hs = document.createElement('style');
-        hs.id = HIDE_STYLE_ID;
-        hs.textContent = '.' + HIDE_CLS + '{display:none!important}';
-        document.head.appendChild(hs);
+    var STYLE_ID = 'iface_fix_styles';
+    var MENU_CLS = 'iface-quick-menu';
+
+    // ============================================================
+    // 1. СТИЛИ: скрытие «Сейчас смотрят» + постеров в эпизодах + меню
+    // ============================================================
+    if (!document.getElementById(STYLE_ID)) {
+        var s = document.createElement('style');
+        s.id = STYLE_ID;
+        s.textContent = [
+            '.' + HIDE_CLS + '{display:none!important}',
+            '.card-episode__footer .card_imgbox{display:none!important}',
+            '.card-episode__footer .card__img{display:none!important}',
+            '.card-episode__footer{grid-template-columns:1fr!important;gap:0!important}',
+            '.card-episode__footer{padding-left:0!important;margin-left:0!important}',
+            '.card-episode__footer .card__left{margin-left:0!important;padding-left:0!important;width:100%!important}',
+
+            // --- быстрое меню в шапке ---
+            '.full-start{position:relative!important}',
+            '.' + MENU_CLS + '{position:absolute;top:1.2em;right:1.2em;z-index:30;' +
+                'display:flex;flex-direction:column;gap:.5em;}',
+            '.' + MENU_CLS + ' .iface-quick-item{padding:.5em 1.1em;border-radius:.5em;' +
+                'background:rgba(0,0,0,.45);color:#fff;font-size:1em;cursor:pointer;' +
+                'border:1px solid rgba(255,255,255,.12);white-space:nowrap;}',
+            '.' + MENU_CLS + ' .iface-quick-item.focus{background:rgba(255,255,255,.18);' +
+                'border-color:rgba(255,255,255,.5);}'
+        ].join('\n');
+        document.head.appendChild(s);
     }
 
     // ============================================================
     // 2. МЕНЮ «ФИКСЫ» + ТУМБЛЕР «СЕЙЧАС СМОТРЯТ»
     // ============================================================
     var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
-               '<line x1="3" y1="6" x2="21" y2="6"/>' +
-               '<line x1="3" y1="12" x2="21" y2="12"/>' +
+               '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/>' +
                '<line x1="3" y1="18" x2="21" y2="18"/></svg>';
-
     var DONE = false;
     function register() {
         if (DONE) return;
         if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
         Lampa.SettingsApi.addComponent({ component: 'fixes', name: 'Фиксы', icon: ICON });
-        Lampa.SettingsApi.addParam({
-            component: 'fixes',
+        Lampa.SettingsApi.addParam({ component: 'fixes',
             param: { name: 'fixes_now_watch', type: 'trigger', default: true },
-            field: { name: 'Сейчас смотрят', description: 'Показывать блок «Сейчас смотрят» на главной' }
-        });
+            field: { name: 'Сейчас смотрят', description: 'Показывать блок на главной' } });
         DONE = true;
     }
-
-    var rt = setInterval(function () {
-        if (Lampa.SettingsApi) { clearInterval(rt); register(); }
-    }, 300);
+    var rt = setInterval(function () { if (Lampa.SettingsApi) { clearInterval(rt); register(); } }, 300);
     if (window.appready) register();
     else if (Lampa.Listener) Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') register(); });
 
-    // ============================================================
-    // 3. ПОРЯДОК: «Фиксы» сразу после «Интерфейс»
-    // ============================================================
     function reorder() {
         var f = document.querySelector('[data-component="fixes"]');
         if (!f) return;
         var a = document.querySelector('[data-component="interface"]') ||
                 document.querySelector('[data-component="style_interface"]');
-        if (!a || a.parentNode !== f.parentNode) return;
-        if (a.nextElementSibling === f) return;
+        if (!a || a.parentNode !== f.parentNode || a.nextElementSibling === f) return;
         if (window.jQuery) jQuery(a).after(f);
         else if (a.parentNode) a.parentNode.insertBefore(f, a.nextSibling);
     }
 
-    // ============================================================
-    // 4. СКРЫТИЕ БЛОКА «СЕЙЧАС СМОТРЯТ»
-    // ============================================================
     var RE = /сейчас\s+смотрят/i;
     function apply() {
         var show = Lampa.Storage.get('fixes_now_watch', true);
@@ -68,25 +81,73 @@
         for (var j = 0; j < titles.length; j++) {
             if (!RE.test(titles[j].textContent)) continue;
             var line = titles[j].closest ? titles[j].closest('.items-line') : null;
-            if (!line) {
-                line = titles[j].parentElement;
-                while (line && line !== document.body && !line.classList.contains('items-line'))
-                    line = line.parentElement;
-            }
+            if (!line) { line = titles[j].parentElement;
+                while (line && line !== document.body && !line.classList.contains('items-line')) line = line.parentElement; }
             if (line) line.classList.add(HIDE_CLS);
         }
     }
 
     // ============================================================
-    // 5. ЗАПУСК
+    // 3. БЫСТРОЕ МЕНЮ В ШАПКЕ
     // ============================================================
-    apply();
-    reorder();
+    var NAV = [
+        { label: 'Избранное', component: 'bookmarks' },
+        { label: 'История',   component: 'history' }
+    ];
+
+    var lastNav = 0;
+    function go(item) {
+        var now = Date.now();
+        if (now - lastNav < 400) return;   // защита от двойного срабатывания (click + hover:enter)
+        lastNav = now;
+        try {
+            Lampa.Activity.push({ url: '', component: item.component, title: item.label });
+        } catch (e) {
+            console.error('[Interface Fix] Не удалось перейти в', item.component, e);
+        }
+    }
+
+    function injectMenu() {
+        var heads = document.querySelectorAll('.full-start');
+        for (var i = 0; i < heads.length; i++) {
+            var head = heads[i];
+            if (head.querySelector('.' + MENU_CLS)) continue;   // уже вставлено
+
+            var box = document.createElement('div');
+            box.className = MENU_CLS;
+
+            for (var k = 0; k < NAV.length; k++) {
+                (function (item) {
+                    var el = document.createElement('div');
+                    el.className = 'iface-quick-item selector';   // .selector — для фокуса/пульта
+                    el.textContent = item.label;
+                    el.addEventListener('click', function () { go(item); });
+                    if (window.jQuery) jQuery(el).on('hover:enter', function () { go(item); });
+                    box.appendChild(el);
+                })(NAV[k]);
+            }
+
+            head.appendChild(box);
+
+            // попытка добавить пункты в коллекцию контроллера (чтобы работал пульт)
+            if (Lampa.Controller && Lampa.Controller.collectionAppend) {
+                var items = box.querySelectorAll('.selector');
+                for (var m = 0; m < items.length; m++) {
+                    try { Lampa.Controller.collectionAppend(items[m]); } catch (e) {}
+                }
+            }
+        }
+    }
+
+    // ============================================================
+    // 4. ЗАПУСК
+    // ============================================================
+    apply(); reorder(); injectMenu();
 
     var t = null;
     new MutationObserver(function () {
         clearTimeout(t);
-        t = setTimeout(function () { apply(); reorder(); }, 250);
+        t = setTimeout(function () { apply(); reorder(); injectMenu(); }, 250);
     }).observe(document.body, { childList: true, subtree: true });
 
     if (Lampa.Listener) Lampa.Listener.follow('settings', function (e) {
