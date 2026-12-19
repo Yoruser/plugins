@@ -1,75 +1,79 @@
 /**
  * Plugin: Interface Fix
- *   v2.0 — полная замена нижнего ряда в блоках «Недавние/Ближайшие выходы эпизодов»
- *   Скрываем оригинальный footer и создаём свой с текстом на всю ширину.
+ *   v2.0 — меню «Фиксы» + переключатель «Сейчас смотрят» (блок на главной).
+ *   Выключение скрывает строку «Сейчас смотрят» без удаления DOM (обратимо).
+ *   Не зависит от interface.js / shikimori.js / tmdb-proxy.js.
+ *   Источник DOM: ядро bylampa, главная (items-line / items-line__title).
+ * Author: yoruser
+ * License: MIT
  */
 (function () {
     'use strict';
     if (typeof Lampa === 'undefined') return;
 
-    var STYLE_ID = 'iface_fix_episodes_v2';
-    if (document.getElementById(STYLE_ID)) return;
+    var TITLE_RE = /сейчас\s+смотрят/i;   // ищем заголовок блока по тексту
+    var HIDE_CLS = 'iface-hidden-line';
+    var STYLE_ID = 'iface_fix_styles';
 
-    // 1. Стили: скрываем оригинальный footer полностью
-    var css = [
-        '.card-episode__footer{display:none!important}'
-    ].join('\n');
-    var s = document.createElement('style');
-    s.id = STYLE_ID;
-    s.textContent = css;
-    document.head.appendChild(s);
+    // 1. Стиль скрытия (вешаем класс на контейнер строки)
+    if (!document.getElementById(STYLE_ID)) {
+        var s = document.createElement('style');
+        s.id = STYLE_ID;
+        s.textContent = '.' + HIDE_CLS + '{display:none!important}';
+        document.head.appendChild(s);
+    }
 
-    // 2. Функция замены: для каждой карточки создаём свой блок с текстом
-    function fixEpisodes() {
-        var cards = document.querySelectorAll('.card-episode');
-        for (var i = 0; i < cards.length; i++) {
-            var card = cards[i];
-            var footer = card.querySelector('.card-episode__footer');
-            if (!footer || footer.dataset.fixed) continue;
+    // 2. Регистрация меню «Фиксы» и переключателя
+    function registerSettings() {
+        if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+        Lampa.SettingsApi.addComponent({ component: 'fixes', name: 'Фиксы' });
+        Lampa.SettingsApi.addParam({
+            component: 'fixes',
+            param: { name: 'fixes_now_watch', type: 'trigger', default: true },
+            field: { name: 'Сейчас смотрят', description: 'Показывать блок «Сейчас смотрят» на главной' }
+        });
+    }
+    // Настройки доступны не сразу — регистрируем по готовности приложения
+    if (window.appready) registerSettings();
+    else Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') registerSettings(); });
 
-            // Извлекаем данные из оригинала
-            var titleEl = footer.querySelector('.card__title');
-            var ageEl = footer.querySelector('.card__age');
-            if (!titleEl) continue;
+    // 3. Найти контейнер строки по её заголовку (поднимаемся вверх)
+    function findLineContainer(titleEl) {
+        var n = titleEl.parentElement;
+        while (n && n !== document.body) {
+            // строка = контейнер, внутри которого есть карточки/изображения
+            if (n.querySelector('.card, img, .items-line__body')) return n;
+            n = n.parentElement;
+        }
+        return titleEl.parentElement; // запасной вариант
+    }
 
-            var title = titleEl.textContent.trim();
-            var year = ageEl ? ageEl.textContent.trim() : '';
+    // 4. Применить состояние: показать или скрыть блок
+    function apply() {
+        var show = Lampa.Storage.get('fixes_now_watch', true);
 
-            // Создаём свой блок
-            var customBlock = document.createElement('div');
-            customBlock.className = 'iface-custom-episode-info';
-            customBlock.style.cssText = 'width:100%;padding:0.5em 0;text-align:left;';
+        // сначала снимаем скрытие со всех ранее помеченных (чтобы обратимо)
+        var hidden = document.querySelectorAll('.' + HIDE_CLS);
+        for (var i = 0; i < hidden.length; i++) hidden[i].classList.remove(HIDE_CLS);
 
-            var titleDiv = document.createElement('div');
-            titleDiv.textContent = title;
-            titleDiv.style.cssText = 'font-size:1em;margin-bottom:0.3em;';
+        if (show) return; // показывать — больше ничего не делаем
 
-            customBlock.appendChild(titleDiv);
-
-            if (year) {
-                var yearDiv = document.createElement('div');
-                yearDiv.textContent = year;
-                yearDiv.style.cssText = 'font-size:0.85em;opacity:0.7;';
-                customBlock.appendChild(yearDiv);
-            }
-
-            // Вставляем после body (верхней плитки)
-            var body = card.querySelector('.card-episode__body');
-            if (body && body.nextSibling) {
-                card.insertBefore(customBlock, body.nextSibling);
-            } else {
-                card.appendChild(customBlock);
-            }
-
-            footer.dataset.fixed = 'true';
+        // иначе ищем заголовок «Сейчас смотрят» и скрываем его строку
+        var all = document.querySelectorAll('.items-line__title, h2, h3, div, span');
+        for (var j = 0; j < all.length; j++) {
+            var el = all[j];
+            if (el.childElementCount !== 0) continue;       // только «листовой» текст
+            if (!TITLE_RE.test(el.textContent)) continue;
+            var line = findLineContainer(el);
+            if (line) line.classList.add(HIDE_CLS);
         }
     }
 
-    // 3. Запускаем сразу и следим за динамическим контентом
-    fixEpisodes();
+    // 5. Первичный проход + реакция на перерисовку главной (асинхронная загрузка)
+    apply();
     var t = null;
     new MutationObserver(function () {
         clearTimeout(t);
-        t = setTimeout(fixEpisodes, 300);
+        t = setTimeout(apply, 250);
     }).observe(document.body, { childList: true, subtree: true });
 })();
