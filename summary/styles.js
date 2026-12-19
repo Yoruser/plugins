@@ -5,10 +5,10 @@ window.YoruserSummaryStyles = `
 .yoruser-summary-line__cards { display: flex; flex-wrap: wrap; gap: .6em; padding: 0 1em; }
 .yoruser-summary-empty { padding: 3em; text-align: center; opacity: .6; }
 
-/* Блок рекомендаций — фикс. ширина 800px, по левому краю */
+/* Блок рекомендаций — 1400px, по левому краю */
 .yoruser-summary-line--rec {
     position: relative;
-    width: 800px;
+    width: 1400px;
     max-width: 100%;
     margin: 0 0 1.6em 1em;
     border-radius: 0.8em;
@@ -32,7 +32,7 @@ window.YoruserSummaryStyles = `
 
 /* Невидимые боковые зоны клика */
 .yoruser-rec-zone {
-    position: absolute; top: 0; bottom: 0; width: 90px;
+    position: absolute; top: 0; bottom: 0; width: 120px;
     z-index: 3; cursor: pointer; background: transparent; border: none;
 }
 .yoruser-rec-zone--left { left: 0; }
@@ -51,18 +51,18 @@ window.YoruserSummaryStyles = `
 /* Слайдер */
 .yoruser-rec-slider { position: relative; z-index: 5; }
 .yoruser-rec-slider__content {
-    display: flex; gap: 1.5em; align-items: flex-start; padding: 0 90px;
+    display: flex; gap: 2em; align-items: flex-start; padding: 0 120px;
 }
 .yoruser-rec-slider__poster {
-    width: 220px; flex-shrink: 0; aspect-ratio: 2 / 3; overflow: hidden;
+    width: 300px; flex-shrink: 0; aspect-ratio: 2 / 3; overflow: hidden;
     border-radius: 0.5em; background: #1c1c22; cursor: pointer;
     transition: transform 0.2s; box-shadow: 0 8px 24px rgba(0,0,0,0.3);
 }
 .yoruser-rec-slider__poster:hover { transform: scale(1.02); }
 .yoruser-rec-slider__poster-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .yoruser-rec-slider__info { flex: 1; display: flex; flex-direction: column; padding: 0.5em 0; cursor: pointer; }
-.yoruser-rec-slider__title { font-size: 2.2em; font-weight: 700; margin-bottom: 0.5em; line-height: 1.25; color: #1a1a1a; }
-.yoruser-rec-slider__year { font-size: 1.4em; color: #000; margin-bottom: 1em; }
-.yoruser-rec-slider__description { font-size: 1.3em; line-height: 1.55; color: #222; margin-bottom: 1em; }
-.yoruser-rec-slider__genres { font-size: 1.2em; color: #333; font-style: italic; }
+.yoruser-rec-slider__title { font-size: 2.6em; font-weight: 700; margin-bottom: 0.5em; line-height: 1.25; color: #1a1a1a; }
+.yoruser-rec-slider__year { font-size: 1.6em; color: #000; margin-bottom: 1em; }
+.yoruser-rec-slider__description { font-size: 1.5em; line-height: 1.55; color: #222; margin-bottom: 1em; }
+.yoruser-rec-slider__genres { font-size: 1.4em; color: #333; font-style: italic; }
 `;
