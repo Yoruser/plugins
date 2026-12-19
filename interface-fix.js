@@ -1,6 +1,7 @@
 /**
  * Plugin: Interface Fix
- *   - v0.2: скрывает постеры сериалов в блоках «Недавние/Ближайшие выходы эпизодов»
+ *   - v0.3: скрывает постеры сериалов в блоках «Недавние/Ближайшие выходы эпизодов»
+ *           и растягивает текст на всю ширину карточки
  *   - Работает на стандартном экране Lampa, независимо от плагина «Стильный интерфейс»
  * Original: https://bylampa.github.io/interface.js
  */
@@ -8,7 +9,6 @@
     'use strict';
     if (typeof Lampa === 'undefined') return;
 
-    // Ищем заголовки, содержащие «выходы эпизодов» (регистронезависимо)
     const HEADING_RE = /выходы\s+эпизодов/i;
     const MARKER = 'iface-fix-episodes';
     const STYLE_ID = 'iface_fix_episodes_style';
@@ -18,18 +18,44 @@
         const style = document.createElement('style');
         style.id = STYLE_ID;
         style.textContent = `
-            /* Скрываем постер у карточек внутри помеченного блока */
+            /* Скрываем постер */
             .${MARKER} .card__image,
             .${MARKER} .card__view,
             .${MARKER} .card__poster {
                 display: none !important;
             }
-            /* Убираем резервирование места под постер */
+            
+            /* Растягиваем карточку на всю ширину */
             .${MARKER} .card {
-                padding-left: 0 !important;
-                min-height: auto !important;
+                width: 100% !important;
+                max-width: 100% !important;
             }
-            /* Текст карточки (название + год) оставляем как есть */
+            
+            /* Убираем фиксированную раскладку */
+            .${MARKER} .card__body,
+            .${MARKER} .card__content,
+            .${MARKER} .card__info {
+                width: 100% !important;
+                max-width: 100% !important;
+                flex: 1 1 100% !important;
+                margin-left: 0 !important;
+                padding-left: 0 !important;
+            }
+            
+            /* Центрируем текст */
+            .${MARKER} .card__title,
+            .${MARKER} .card__footer,
+            .${MARKER} .card__description {
+                text-align: center !important;
+                width: 100% !important;
+            }
+            
+            /* Если карточка использует flex */
+            .${MARKER} .card {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+            }
         `;
         document.head.appendChild(style);
     }
@@ -38,19 +64,15 @@
     function tagBlocks(root) {
         const all = (root || document).querySelectorAll('*');
         for (const el of all) {
-            // Только «листовой» текст — заголовок без вложенных элементов
             if (el.childElementCount !== 0) continue;
             if (!HEADING_RE.test(el.textContent)) continue;
 
-            // Поднимаемся вверх, ищем ближайший контейнер с карточками
             let node = el.parentElement;
             while (node && node !== document.body) {
-                // Проверяем, что внутри есть хотя бы одна карточка с постером
                 const hasCards = node.querySelector('.card__image, .card__view, .card__poster');
                 if (hasCards && !node.classList.contains(MARKER)) {
                     node.classList.add(MARKER);
                 }
-                // Останавливаемся на первом подходящем контейнере
                 if (hasCards) break;
                 node = node.parentElement;
             }
