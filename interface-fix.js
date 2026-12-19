@@ -1,9 +1,7 @@
 /**
- * Plugin: Interface Fix
- *   - v0.3: скрывает постеры сериалов в блоках «Недавние/Ближайшие выходы эпизодов»
- *           и растягивает текст на всю ширину карточки
- *   - Работает на стандартном экране Lampa, независимо от плагина «Стильный интерфейс»
- * Original: https://bylampa.github.io/interface.js
+ * Plugin: Interface Fix  — v0.4 (черновик, до точного источника DOM)
+ *   Блоки «Недавние/Ближайшие выходы эпизодов» = штатное Расписание Lampa,
+ *   НЕ shikimori.js. Цель: убрать постер И растянуть описание на всю ширину.
  */
 (function () {
     'use strict';
@@ -13,81 +11,58 @@
     const MARKER = 'iface-fix-episodes';
     const STYLE_ID = 'iface_fix_episodes_style';
 
-    // --- 1. Инжектим стили один раз ---
     if (!document.getElementById(STYLE_ID)) {
         const style = document.createElement('style');
         style.id = STYLE_ID;
         style.textContent = `
-            /* Скрываем постер */
+            /* 1. прячем постер */
             .${MARKER} .card__image,
             .${MARKER} .card__view,
-            .${MARKER} .card__poster {
-                display: none !important;
+            .${MARKER} .card__poster { display: none !important; }
+
+            /* 2. трогаем ТОЛЬКО карточки, где был постер (плитки-эпизоды не тронем) */
+            .${MARKER} .card:has(.card__image),
+            .${MARKER} .card:has(.card__view),
+            .${MARKER} .card:has(.card__poster) {
+                display: block !important;          /* ломаем ряд [постер][текст] */
+                width: 100% !important;             /* описание на всю ширину */
+                min-height: 0 !important;
             }
-            
-            /* Растягиваем карточку на всю ширину */
-            .${MARKER} .card {
-                width: 100% !important;
-                max-width: 100% !important;
-            }
-            
-            /* Убираем фиксированную раскладку */
-            .${MARKER} .card__body,
-            .${MARKER} .card__content,
-            .${MARKER} .card__info {
-                width: 100% !important;
-                max-width: 100% !important;
-                flex: 1 1 100% !important;
+            /* 3. сбрасываем смещения/ширины у детей, чтобы текст растянулся */
+            .${MARKER} .card:has(.card__image) > *,
+            .${MARKER} .card:has(.card__view) > *,
+            .${MARKER} .card:has(.card__poster) > * {
                 margin-left: 0 !important;
                 padding-left: 0 !important;
-            }
-            
-            /* Центрируем текст */
-            .${MARKER} .card__title,
-            .${MARKER} .card__footer,
-            .${MARKER} .card__description {
-                text-align: center !important;
-                width: 100% !important;
-            }
-            
-            /* Если карточка использует flex */
-            .${MARKER} .card {
-                display: flex !important;
-                flex-direction: column !important;
-                align-items: center !important;
+                width: auto !important;
+                max-width: none !important;
+                flex: none !important;
+                float: none !important;
             }
         `;
         document.head.appendChild(style);
     }
 
-    // --- 2. Поиск и пометка блоков ---
     function tagBlocks(root) {
         const all = (root || document).querySelectorAll('*');
         for (const el of all) {
             if (el.childElementCount !== 0) continue;
             if (!HEADING_RE.test(el.textContent)) continue;
-
             let node = el.parentElement;
             while (node && node !== document.body) {
-                const hasCards = node.querySelector('.card__image, .card__view, .card__poster');
-                if (hasCards && !node.classList.contains(MARKER)) {
+                if (node.querySelector('.card__image, .card__view, .card__poster')) {
                     node.classList.add(MARKER);
+                    break;
                 }
-                if (hasCards) break;
                 node = node.parentElement;
             }
         }
     }
 
-    // --- 3. Первичный проход + реакция на динамическую отрисовку ---
     tagBlocks();
-
     let t = null;
     new MutationObserver(function (ms) {
         clearTimeout(t);
-        t = setTimeout(function () {
-            for (const m of ms) tagBlocks(m.target);
-        }, 200);
+        t = setTimeout(function () { ms.forEach(function (m) { tagBlocks(m.target); }); }, 200);
     }).observe(document.body, { childList: true, subtree: true });
-
 })();
