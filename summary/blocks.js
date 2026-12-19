@@ -154,20 +154,32 @@
 
         var slider = $(
             '<div class="yoruser-rec-slider">' +
-                '<div class="yoruser-rec-slider__poster selector">' +
-                    '<img class="yoruser-rec-slider__poster-img" src="" alt="">' +
+                '<div class="yoruser-rec-slider__nav selector" data-dir="prev">' +
+                    '<div class="yoruser-rec-slider__nav-arrow">◄</div>' +
                 '</div>' +
-                '<div class="yoruser-rec-slider__info">' +
-                    '<div class="yoruser-rec-slider__title"></div>' +
-                    '<div class="yoruser-rec-slider__year"></div>' +
-                    '<div class="yoruser-rec-slider__description"></div>' +
-                    '<div class="yoruser-rec-slider__genres"></div>' +
+                '<div class="yoruser-rec-slider__content">' +
+                    '<div class="yoruser-rec-slider__poster selector">' +
+                        '<img class="yoruser-rec-slider__poster-img" src="" alt="">' +
+                    '</div>' +
+                    '<div class="yoruser-rec-slider__info">' +
+                        '<div class="yoruser-rec-slider__title"></div>' +
+                        '<div class="yoruser-rec-slider__year"></div>' +
+                        '<div class="yoruser-rec-slider__description"></div>' +
+                        '<div class="yoruser-rec-slider__genres"></div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="yoruser-rec-slider__nav selector" data-dir="next">' +
+                    '<div class="yoruser-rec-slider__nav-arrow">►</div>' +
                 '</div>' +
             '</div>'
         );
 
         slider.find('.yoruser-rec-slider__poster').on('hover:enter', openCurrent);
         slider.find('.yoruser-rec-slider__info').on('hover:enter', goNext);
+        
+        // Боковые зоны навигации
+        slider.find('.yoruser-rec-slider__nav[data-dir="prev"]').on('hover:enter', goPrev);
+        slider.find('.yoruser-rec-slider__nav[data-dir="next"]').on('hover:enter', goNext);
 
         renderSlider();
 
@@ -204,14 +216,11 @@
                         }
                     });
 
-                    // Загружаем жанры перед рендером
                     loadGenres('movie', function () {
                         loadGenres('tv', function () {
                             recommendationBlocks.forEach(function (cat) {
                                 var lineDiv = $(
                                     '<div class="yoruser-summary-line yoruser-summary-line--rec">' +
-                                        '<div class="yoruser-rec-nav-btn selector" data-dir="prev">◄</div>' +
-                                        '<div class="yoruser-rec-nav-btn selector" data-dir="next">►</div>' +
                                         '<div class="yoruser-rec-footer">' +
                                             '<div class="yoruser-rec-footer__title">Рекомендации</div>' +
                                             '<div class="yoruser-rec-footer__counter">1 / ' + cat.items.length + '</div>' +
@@ -222,9 +231,6 @@
                                 var counterEl = lineDiv.find('.yoruser-rec-footer__counter');
                                 var sliderObj = makeRecommendationSlider(cat.items, lineDiv, counterEl);
                                 lineDiv.append(sliderObj.element);
-
-                                lineDiv.find('.yoruser-rec-nav-btn[data-dir="next"]').on('hover:enter', sliderObj.goNext);
-                                lineDiv.find('.yoruser-rec-nav-btn[data-dir="prev"]').on('hover:enter', sliderObj.goPrev);
 
                                 body.append(lineDiv);
                             });
