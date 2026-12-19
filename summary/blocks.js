@@ -9,9 +9,13 @@
             return;
         }
 
-        var url = Lampa.TMDB.api('genre/' + type + '/list?api_key=' + Lampa.TMDB.key() + '&language=' + (Lampa.Storage.field('tmdb_lang') || 'ru'));
+        var network = new Lampa.Reguest();
+        var url = Lampa.TMDB.api(
+            'genre/' + type + '/list?api_key=' + Lampa.TMDB.key() + 
+            '&language=' + (Lampa.Storage.field('tmdb_lang') || 'ru')
+        );
         
-        Lampa.Reguest.silent(url, function (data) {
+        network.silent(url, function (data) {
             genresCache[type] = data.genres || [];
             callback(genresCache[type]);
         }, function () {
@@ -92,7 +96,7 @@
         return '';
     }
 
-    function makeRecommendationSlider(items, blockEl, counterEl, titleEl) {
+    function makeRecommendationSlider(items, blockEl, counterEl) {
         var currentIndex = 0;
 
         function renderSlider() {
@@ -200,7 +204,7 @@
                         }
                     });
 
-                    // Загружаем жанры перед рендером рекомендаций
+                    // Загружаем жанры перед рендером
                     loadGenres('movie', function () {
                         loadGenres('tv', function () {
                             recommendationBlocks.forEach(function (cat) {
