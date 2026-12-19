@@ -1,23 +1,19 @@
 /**
  * Plugin: Interface Fix
- *   v2.2 — меню «Фиксы» + переключатель «Сейчас смотрят».
- *   Исправления:
- *     - ограниченный подъём по DOM (не выше .items-line или .scroll)
- *     - отладочный вывод для диагностики
- *     - альтернативная регистрация настроек
+ *   v2.3 — меню «Фиксы» + переключатель «Сейчас смотрят».
+ *   Фиксы: иконка undefined убрана; скрытие строго по .items-line (без тёмного фона);
+ *          повтор применения при закрытии настроек.
  */
 (function () {
     'use strict';
     if (typeof Lampa === 'undefined') return;
-
-    console.log('[Interface Fix] v2.2 загружен');
 
     var TITLE_RE = /сейчас\s+смотрят/i;
     var HIDE_CLS = 'iface-hidden-line';
     var STYLE_ID = 'iface_fix_styles';
     var SETTINGS_DONE = false;
 
-    // 1. Стиль скрытия
+    // 1. Стиль
     if (!document.getElementById(STYLE_ID)) {
         var s = document.createElement('style');
         s.id = STYLE_ID;
@@ -25,119 +21,56 @@
         document.head.appendChild(s);
     }
 
-    // 2. Регистрация меню «Фиксы» — пробуем несколько способов
+    // 2. Регистрация меню — icon обязателен, иначе лезет "undefined"
     function registerSettings() {
         if (SETTINGS_DONE) return;
-        if (!Lampa.SettingsApi) {
-            console.log('[Interface Fix] SettingsApi ещё не доступен');
-            return;
-        }
-
-        console.log('[Interface Fix] Пробую зарегистрировать настройки...', Lampa.SettingsApi);
-
-        // Способ 1: стандартный
-        if (Lampa.SettingsApi.addComponent && Lampa.SettingsApi.addParam) {
-            try {
-                Lampa.SettingsApi.addComponent({ component: 'fixes', name: 'Фиксы' });
-                Lampa.SettingsApi.addParam({
-                    component: 'fixes',
-                    param: { name: 'fixes_now_watch', type: 'trigger', default: true },
-                    field: { name: 'Сейчас смотрят', description: 'Показывать блок «Сейчас смотрят» на главной' }
-                });
-                SETTINGS_DONE = true;
-                console.log('[Interface Fix] ✅ Меню «Фиксы» зарегистрировано (способ 1)');
-                return;
-            } catch (e) {
-                console.error('[Interface Fix] Ошибка способа 1:', e);
-            }
-        }
-
-        // Способ 2: через Listener (как в shikimori.js)
-        if (Lampa.Listener && Lampa.Listener.follow) {
-            Lampa.Listener.follow('settings', function (e) {
-                if (e.type === 'open' && !SETTINGS_DONE) {
-                    console.log('[Interface Fix] Попытка регистрации через Listener...');
-                    // Здесь можно попробовать другой формат
-                }
-            });
-        }
+        if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+        Lampa.SettingsApi.addComponent({ component: 'fixes', name: 'Фиксы', icon: '' });
+        Lampa.SettingsApi.addParam({
+            component: 'fixes',
+            param: { name: 'fixes_now_watch', type: 'trigger', default: true },
+            field: { name: 'Сейчас смотрят', description: 'Показывать блок «Сейчас смотрят» на главной' }
+        });
+        SETTINGS_DONE = true;
     }
-
-    // Опрос SettingsApi
     var regTimer = setInterval(function () {
-        if (typeof Lampa !== 'undefined' && Lampa.SettingsApi) {
-            clearInterval(regTimer);
-            registerSettings();
-        }
-    }, 500);
+        if (Lampa.SettingsApi) { clearInterval(regTimer); registerSettings(); }
+    }, 300);
+    if (window.appready) registerSettings();
+    else Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') registerSettings(); });
 
-    // 3. Контейнер строки — ОГРАНИЧЕННЫЙ подъём
-    function findLineContainer(titleEl) {
-        var n = titleEl.parentElement;
-        var maxDepth = 5; // не поднимаемся выше 5 уровней
-        var depth = 0;
-        while (n && n !== document.body && depth < maxDepth) {
-            // Ищем именно .items-line (контейнер строки), а не любой родитель с карточками
-            if (n.classList && n.classList.contains('items-line')) {
-                console.log('[Interface Fix] Нашёл контейнер .items-line');
-                return n;
-            }
-            // Запасной вариант: если внутри есть несколько карточек в ряд
-            if (n.querySelector('.items-line__body') && depth >= 2) {
-                console.log('[Interface Fix] Нашёл контейнер с .items-line__body');
-                return n;
-            }
-            n = n.parentElement;
-            depth++;
-        }
-        console.log('[Interface Fix] Контейнер не найден, использую parentElement');
-        return titleEl.parentElement;
-    }
-
-    // 4. Применить состояние
+    // 3. Скрытие: поднимаемся строго до ближайшего .items-line — выше не идём
     function apply() {
         var show = Lampa.Storage.get('fixes_now_watch', true);
-        console.log('[Interface Fix] apply() вызван, show =', show);
 
-        // Снимаем скрытие со всех помеченных
+        // снять старое скрытие (обратимость)
         var hidden = document.querySelectorAll('.' + HIDE_CLS);
-        for (var i = 0; i < hidden.length; i++) {
-            hidden[i].classList.remove(HIDE_CLS);
-        }
+        for (var i = 0; i < hidden.length; i++) hidden[i].classList.remove(HIDE_CLS);
+        if (show) return;
 
-        if (show) {
-            console.log('[Interface Fix] Показывать — выход');
-            return;
-        }
-
-        // Ищем заголовок «Сейчас смотрят»
-        var all = document.querySelectorAll('.items-line__title, h2, h3, div, span');
-        var found = false;
-        for (var j = 0; j < all.length; j++) {
-            var el = all[j];
-            if (el.childElementCount !== 0) continue;
-            if (!TITLE_RE.test(el.textContent)) continue;
-
-            console.log('[Interface Fix] Нашёл заголовок:', el.textContent);
-            var line = findLineContainer(el);
-            if (line) {
-                console.log('[Interface Fix] Скрываю контейнер:', line.className);
-                line.classList.add(HIDE_CLS);
-                found = true;
+        // найти заголовок блока
+        var titles = document.querySelectorAll('.items-line__title');
+        for (var j = 0; j < titles.length; j++) {
+            if (!TITLE_RE.test(titles[j].textContent)) continue;
+            var line = titles[j].closest ? titles[j].closest('.items-line') : null;
+            if (!line) { // fallback для старых webview без closest()
+                line = titles[j].parentElement;
+                while (line && line !== document.body && !line.classList.contains('items-line'))
+                    line = line.parentElement;
             }
-        }
-
-        if (!found) {
-            console.log('[Interface Fix] Заголовок «Сейчас смотрят» не найден');
+            if (line) line.classList.add(HIDE_CLS);
         }
     }
 
     apply();
-
-    // Реакция на динамический контент
     var t = null;
     new MutationObserver(function () {
         clearTimeout(t);
-        t = setTimeout(apply, 300);
+        t = setTimeout(apply, 250);
     }).observe(document.body, { childList: true, subtree: true });
+
+    // 4. Мгновенное применение при выходе из настроек
+    Lampa.Listener.follow('settings', function (e) {
+        if (e.type === 'close') apply();
+    });
 })();
