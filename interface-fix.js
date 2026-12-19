@@ -1,7 +1,6 @@
 /**
  * Plugin: Interface Fix
- *   v4.5 — добавлен переключатель быстрого меню в шапке (Фиксы → Быстрое меню)
- *   + фиксы: скрытие «Сейчас смотрят» + постеров в эпизодах
+ *   v4.6 — исправлен переключатель быстрого меню (устойчивая проверка значения)
  *
  *   Автор: yoruser | Лицензия: MIT
  */
@@ -42,17 +41,12 @@
         if (DONE) return;
         if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
         Lampa.SettingsApi.addComponent({ component: 'fixes', name: 'Фиксы', icon: ICON });
-
-        // Тумблер «Сейчас смотрят»
         Lampa.SettingsApi.addParam({ component: 'fixes',
             param: { name: 'fixes_now_watch', type: 'trigger', default: true },
             field: { name: 'Сейчас смотрят', description: 'Показывать блок на главной' } });
-
-        // Тумблер быстрого меню в шапке
         Lampa.SettingsApi.addParam({ component: 'fixes',
             param: { name: 'fixes_quick_menu', type: 'trigger', default: true },
             field: { name: 'Быстрое меню', description: 'Показывать меню «Избранное / История» в шапке карточки' } });
-
         DONE = true;
     }
     var rt = setInterval(function () { if (Lampa.SettingsApi) { clearInterval(rt); register(); } }, 300);
@@ -89,7 +83,7 @@
     }
 
     // ============================================================
-    // 4. БЫСТРОЕ МЕНЮ В ШАПКЕ (с переключателем)
+    // 4. БЫСТРОЕ МЕНЮ В ШАПКЕ (с исправленным переключателем)
     // ============================================================
     var NAV = [
         { label: 'Избранное', component: 'bookmarks' },
@@ -108,19 +102,30 @@
         }
     }
 
-    // Удалить все вставленные меню
     function removeMenu() {
         var menus = document.querySelectorAll('.' + MENU_CLS);
         for (var i = 0; i < menus.length; i++) menus[i].remove();
     }
 
-    // Вставить меню в шапку (если включено)
+    // Устойчивая проверка значения триггера
+    function isQuickMenuEnabled() {
+        var raw = Lampa.Storage.get('fixes_quick_menu', true);
+        console.log('[Interface Fix] fixes_quick_menu =', raw, typeof raw);
+        // true если НЕ явно выключено
+        return raw !== false && raw !== 'false' && raw !== 0 && raw !== '0';
+    }
+
     function injectMenu() {
-        var enabled = Lampa.Storage.get('fixes_quick_menu', true);
+        var enabled = isQuickMenuEnabled();
+        console.log('[Interface Fix] quick menu enabled:', enabled);
+
         if (!enabled) { removeMenu(); return; }
 
         var hero = document.querySelector('.full-start');
-        if (!hero) return;
+        if (!hero) {
+            console.log('[Interface Fix] .full-start не найден');
+            return;
+        }
         if (hero.querySelector('.' + MENU_CLS)) return; // уже есть
 
         var box = document.createElement('div');
@@ -144,6 +149,7 @@
 
         hero.style.position = 'relative';
         hero.appendChild(box);
+        console.log('[Interface Fix] меню вставлено');
     }
 
     // ============================================================
