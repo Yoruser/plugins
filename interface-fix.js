@@ -1,14 +1,14 @@
 /**
  * Plugin: Interface Fix
- *   v4.10 — точный якорь .new-interface-info (pos=relative, есть везде)
- *   + переключатель меню + фиксы эпизодов + скрытие «Сейчас смотрят»
+ *   v4.11 — перемещение года и страны из верхней части в нижнюю
+ *   + все предыдущие фиксы (меню, эпизоды, «Сейчас смотрят»)
  *
  *   Автор: yoruser | Лицензия: MIT
  */
 (function () {
     'use strict';
     if (typeof Lampa === 'undefined') return;
-    console.log('[Interface Fix] v4.10 загружен');
+    console.log('[Interface Fix] v4.11 загружен');
 
     var HIDE_CLS = 'iface-hidden-line';
     var STYLE_ID = 'iface_fix_styles';
@@ -91,7 +91,6 @@
         catch (e) { console.error('[Interface Fix] nav error', e); }
     }
 
-    // ТОЧНЫЙ якорь: .new-interface-info (pos=relative, есть везде)
     function findHero() {
         return document.querySelector('.new-interface-info');
     }
@@ -136,12 +135,32 @@
         }
     }
 
-    apply(); reorder(); injectMenu(); toggleMenu();
+    // Перемещение года и страны вниз
+    function moveYearCountry() {
+        var hero = findHero();
+        if (!hero) return;
+        if (hero.dataset.yearMoved) return; // уже перемещено
+
+        // Находим первый дочерний элемент (обычно это год+страна)
+        var firstChild = hero.firstElementChild;
+        if (!firstChild) return;
+
+        // Проверяем, что это текстовый блок с годом (содержит 4 цифры)
+        var text = firstChild.textContent || '';
+        if (/\d{4}/.test(text)) {
+            // Перемещаем в конец
+            hero.appendChild(firstChild);
+            hero.dataset.yearMoved = 'true';
+            console.log('[Interface Fix] год и страна перемещены вниз');
+        }
+    }
+
+    apply(); reorder(); injectMenu(); toggleMenu(); moveYearCountry();
 
     var t = null;
     new MutationObserver(function () {
         clearTimeout(t);
-        t = setTimeout(function () { apply(); reorder(); injectMenu(); toggleMenu(); }, 250);
+        t = setTimeout(function () { apply(); reorder(); injectMenu(); toggleMenu(); moveYearCountry(); }, 250);
     }).observe(document.body, { childList: true, subtree: true });
 
     if (Lampa.Listener) Lampa.Listener.follow('settings', function (e) {
