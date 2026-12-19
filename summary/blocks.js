@@ -93,7 +93,6 @@
             '</div>'
         );
 
-        // Мышь: клик по постеру — открыть, по инфо — следующий
         slider.find('.yoruser-rec-slider__poster').on('click', openCurrent);
         slider.find('.yoruser-rec-slider__info').on('click', goNext);
 
@@ -101,23 +100,29 @@
         return slider;
     }
 
-    // Контроллер блока рекомендаций: стрелки влево/вправо листают, enter открывает, up/down выходят
     function registerRecController() {
         if (window.__yoruser_rec_ctrl) return;
         window.__yoruser_rec_ctrl = true;
+
         Lampa.Controller.add('yoruser_rec', {
             invisible: true,
-            toggle: function () { Lampa.Controller.collectionSet($('.yoruser-summary-page')); },
+            toggle: function () {
+                Lampa.Controller.collectionSet($('.yoruser-summary-page'));
+            },
             left: function () { recNav.prev(); },
             right: function () { recNav.next(); },
             enter: function () { recNav.open(); },
             up: function () {
                 Lampa.Controller.toggle('content');
-                if (Lampa.Navigator.canmove('up')) Lampa.Navigator.move('up'); else Lampa.Controller.toggle('head');
+                if (typeof Navigator !== 'undefined' && Navigator.canmove && Navigator.canmove('up')) {
+                    Navigator.move('up');
+                }
             },
             down: function () {
                 Lampa.Controller.toggle('content');
-                if (Lampa.Navigator.canmove('down')) Lampa.Navigator.move('down');
+                if (typeof Navigator !== 'undefined' && Navigator.canmove && Navigator.canmove('down')) {
+                    Navigator.move('down');
+                }
             },
             back: function () { Lampa.Activity.backward(); }
         });
@@ -157,11 +162,9 @@
                                 lineDiv.find('.yoruser-rec-slider').remove();
                                 lineDiv.find('.yoruser-rec-footer').before(slider);
 
-                                // Мышь: невидимые боковые зоны
                                 lineDiv.find('.yoruser-rec-zone--left').on('click', recNav.prev);
                                 lineDiv.find('.yoruser-rec-zone--right').on('click', recNav.next);
 
-                                // Стрелки: при фокусе на блоке переключаем контроллер
                                 lineDiv.on('hover:focus', function () { Lampa.Controller.toggle('yoruser_rec'); });
 
                                 body.append(lineDiv);
