@@ -30,33 +30,68 @@ window.YoruserSummaryStyles = `
 }
 .yoruser-summary-line--rec.focus { outline: 2px solid #4a9eff; }
 
-/* Невидимые боковые зоны клика */
-.yoruser-rec-zone {
-    position: absolute; top: 0; bottom: 0; width: 120px;
-    z-index: 3; cursor: pointer; background: transparent; border: none;
-}
-.yoruser-rec-zone--left { left: 0; }
-.yoruser-rec-zone--right { right: 0; }
-
-/* Футер: чёрный, один стиль, сдвинут левее на 39px */
+/* Футер: < Рекомендации 7 / 12 > в правом нижнем углу */
 .yoruser-rec-footer {
-    position: absolute; bottom: 15px; right: 59px;
-    display: flex; align-items: baseline; gap: 0.7em; z-index: 10;
+    position: absolute;
+    bottom: 15px;
+    right: 20px;
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    z-index: 10;
 }
-.yoruser-rec-footer__title,
+.yoruser-rec-footer__title {
+    font-size: 1.5em;
+    font-weight: 600;
+    color: #000;
+    line-height: 1.2;
+}
 .yoruser-rec-footer__counter {
-    font-size: 1.5em; font-weight: 600; color: #000; line-height: 1.2;
+    font-size: 1.5em;
+    font-weight: 600;
+    color: #000;
+    line-height: 1.2;
+}
+
+/* Кнопки вокруг футера (только мышь, без class selector) */
+.yoruser-rec-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.35);
+    color: #fff;
+    font-size: 1.4em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+    user-select: none;
+    flex-shrink: 0;
+}
+.yoruser-rec-btn:hover {
+    background: rgba(0,0,0,0.6);
+    transform: scale(1.08);
 }
 
 /* Слайдер */
 .yoruser-rec-slider { position: relative; z-index: 5; }
 .yoruser-rec-slider__content {
-    display: flex; gap: 2em; align-items: flex-start; padding: 0 120px;
+    display: flex;
+    gap: 2em;
+    align-items: flex-start;
+    padding: 0 120px;
 }
 .yoruser-rec-slider__poster {
-    width: 300px; flex-shrink: 0; aspect-ratio: 2 / 3; overflow: hidden;
-    border-radius: 0.5em; background: #1c1c22; cursor: pointer;
-    transition: transform 0.2s; box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    width: 300px;
+    flex-shrink: 0;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 0.5em;
+    background: #1c1c22;
+    cursor: pointer;
+    transition: transform 0.2s;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
 }
 .yoruser-rec-slider__poster:hover { transform: scale(1.02); }
 .yoruser-rec-slider__poster-img { width: 100%; height: 100%; object-fit: cover; display: block; }
