@@ -18,97 +18,111 @@ window.YoruserSummaryStyles = `
 }
 .yoruser-summary-empty { padding: 3em; text-align: center; opacity: .6; }
 
-/* Заголовок с кнопкой "Ещё" */
-.yoruser-summary-line--wide .yoruser-summary-line__header {
+/* Блок рекомендаций — слайдер */
+.yoruser-summary-line--rec .yoruser-summary-line__header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 0 1em;
-    margin-bottom: 0.7em;
+    margin-bottom: 1em;
 }
-.yoruser-summary-line--wide .yoruser-summary-line__title {
+.yoruser-summary-line--rec .yoruser-summary-line__title {
     margin: 0;
 }
-.yoruser-summary-more-btn {
+.yoruser-rec-nav {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+}
+.yoruser-rec-nav__btn {
+    width: 40px;
+    height: 40px;
     background: rgba(74, 158, 255, 0.2);
     color: #4a9eff;
-    padding: 0.4em 1em;
-    border-radius: 0.4em;
-    font-size: 0.9em;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2em;
     cursor: pointer;
     transition: background 0.2s;
 }
-.yoruser-summary-more-btn:hover,
-.yoruser-summary-more-btn.focus {
-    background: rgba(74, 158, 255, 0.3);
+.yoruser-rec-nav__btn:hover,
+.yoruser-rec-nav__btn.focus {
+    background: rgba(74, 158, 255, 0.4);
+}
+.yoruser-rec-nav__counter {
+    font-size: 0.9em;
+    opacity: 0.7;
+    min-width: 60px;
+    text-align: center;
 }
 
-/* Сетка карточек */
-.yoruser-summary-line--wide .yoruser-summary-line__cards--wide {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 1em;
-    padding: 0 1em;
-}
-.yoruser-summary-wide-card {
-    background: rgba(255,255,255,0.05);
-    border-radius: 0.5em;
-    overflow: hidden;
-    transition: transform 0.2s, background 0.2s;
-    cursor: pointer;
+/* Слайдер */
+.yoruser-rec-slider {
     display: flex;
-    flex-direction: column;
+    gap: 1.5em;
+    padding: 0 1em;
+    align-items: stretch;
 }
-.yoruser-summary-wide-card:hover,
-.yoruser-summary-wide-card.focus {
-    background: rgba(255,255,255,0.1);
-    transform: scale(1.02);
-}
-.yoruser-summary-wide-card__image {
-    width: 100%;
+.yoruser-rec-slider__poster {
+    width: 560px;
+    flex-shrink: 0;
     aspect-ratio: 16 / 9;
     overflow: hidden;
+    border-radius: 0.5em;
     background: #2a2a2a;
-    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 0.2s;
 }
-.yoruser-summary-wide-card__image img {
+.yoruser-rec-slider__poster:hover,
+.yoruser-rec-slider__poster.focus {
+    transform: scale(1.02);
+    outline: 2px solid #4a9eff;
+}
+.yoruser-rec-slider__poster-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
 }
-.yoruser-summary-wide-card__content {
-    padding: 0.8em;
+.yoruser-rec-slider__info {
     flex: 1;
     display: flex;
     flex-direction: column;
+    padding: 0.5em 0;
+    cursor: pointer;
+    min-height: 315px;
 }
-.yoruser-summary-wide-card__header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 0.5em;
-    margin-bottom: 0.5em;
+.yoruser-rec-slider__info:hover,
+.yoruser-rec-slider__info.focus {
+    background: rgba(255,255,255,0.03);
+    border-radius: 0.5em;
+    padding: 0.5em 1em;
 }
-.yoruser-summary-wide-card__title {
-    font-size: 1em;
+.yoruser-rec-slider__title {
+    font-size: 1.6em;
     font-weight: 600;
+    margin-bottom: 0.5em;
     line-height: 1.3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    flex: 1;
-    min-width: 0;
 }
-.yoruser-summary-wide-card__year {
-    font-size: 0.9em;
+.yoruser-rec-slider__genres {
+    font-size: 1em;
     opacity: 0.7;
-    flex-shrink: 0;
+    margin-bottom: 0.3em;
+    font-style: italic;
 }
-.yoruser-summary-wide-card__description {
-    font-size: 0.85em;
-    line-height: 1.4;
-    opacity: 0.8;
+.yoruser-rec-slider__year {
+    font-size: 1em;
+    opacity: 0.6;
+    margin-bottom: 1em;
+}
+.yoruser-rec-slider__description {
+    font-size: 1em;
+    line-height: 1.5;
+    opacity: 0.85;
     flex: 1;
 }
+
+/* Обычные блоки */
 `;
