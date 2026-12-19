@@ -54,7 +54,6 @@
         return '';
     }
 
-    // Вертикальный постер для самой карточки
     function getPosterUrl(item) {
         if (item.poster_path) return Lampa.Api.img(item.poster_path, 'w500');
         if (item.poster) return item.poster;
@@ -62,7 +61,6 @@
         return './img/img_broken.svg';
     }
 
-    // Широкий фон для подложки блока (backdrop, иначе постер)
     function getBackgroundUrl(item) {
         if (item.backdrop_path) return Lampa.Api.img(item.backdrop_path, 'w1280');
         if (item.backdrop) return item.backdrop;
@@ -70,8 +68,6 @@
         return '';
     }
 
-    // Слайдер рекомендаций. blockEl — контейнер строки (для фона),
-    // counterEl — элемент счётчика в заголовке (для починки).
     function makeRecommendationSlider(items, blockEl, counterEl) {
         var currentIndex = 0;
 
@@ -89,22 +85,20 @@
             slider.find('.yoruser-rec-slider__poster-img')
                 .attr('src', posterUrl).attr('alt', title);
             slider.find('.yoruser-rec-slider__title').text(title);
-            slider.find('.yoruser-rec-slider__genres').text(genres);
             slider.find('.yoruser-rec-slider__year').text(year && year !== '0000' ? year : '');
             slider.find('.yoruser-rec-slider__description').text(description);
+            slider.find('.yoruser-rec-slider__genres').text(genres);
 
-            // ПОЧИНЕННЫЙ счётчик — обновляем переданный элемент, а не ищем внутри слайдера
             if (counterEl && counterEl.length) {
                 counterEl.text((currentIndex + 1) + ' / ' + items.length);
             }
 
-            // Фон блока из постера с затемнением для читаемости
+            // Фон блока — только постер, без затемнения
             if (blockEl && blockEl.length) {
-                var layer = 'linear-gradient(rgba(15,17,22,0.86), rgba(15,17,22,0.92))';
                 if (bgUrl) {
-                    blockEl.css('background-image', layer + ', url("' + bgUrl + '")');
+                    blockEl.css('background-image', 'url("' + bgUrl + '")');
                 } else {
-                    blockEl.css('background-image', layer);
+                    blockEl.css('background-image', 'none');
                 }
             }
 
@@ -138,16 +132,14 @@
                 '</div>' +
                 '<div class="yoruser-rec-slider__info">' +
                     '<div class="yoruser-rec-slider__title"></div>' +
-                    '<div class="yoruser-rec-slider__genres"></div>' +
                     '<div class="yoruser-rec-slider__year"></div>' +
                     '<div class="yoruser-rec-slider__description"></div>' +
+                    '<div class="yoruser-rec-slider__genres"></div>' +
                 '</div>' +
             '</div>'
         );
 
-        // Клик по постеру — открыть карточку фильма
         slider.find('.yoruser-rec-slider__poster').on('hover:enter', openCurrent);
-        // Клик по правой области (инфо) — следующий фильм
         slider.find('.yoruser-rec-slider__info').on('hover:enter', goNext);
 
         renderSlider();
@@ -186,27 +178,20 @@
                     });
 
                     recommendationBlocks.forEach(function (cat) {
-                        // Сначала строим контейнер строки с заголовком и счётчиком
                         var lineDiv = $(
                             '<div class="yoruser-summary-line yoruser-summary-line--rec">' +
-                                '<div class="yoruser-summary-line__header">' +
-                                    '<div class="yoruser-summary-line__title">' + cat.title + '</div>' +
-                                    '<div class="yoruser-rec-nav">' +
-                                        '<div class="yoruser-rec-nav__btn selector" data-dir="prev">◄</div>' +
-                                        '<div class="yoruser-rec-nav__counter">1 / ' + cat.items.length + '</div>' +
-                                        '<div class="yoruser-rec-nav__btn selector" data-dir="next">►</div>' +
-                                    '</div>' +
+                                '<div class="yoruser-rec-nav">' +
+                                    '<div class="yoruser-rec-nav__btn selector" data-dir="prev">◄</div>' +
+                                    '<div class="yoruser-rec-nav__counter">1 / ' + cat.items.length + '</div>' +
+                                    '<div class="yoruser-rec-nav__btn selector" data-dir="next">►</div>' +
                                 '</div>' +
                             '</div>'
                         );
 
                         var counterEl = lineDiv.find('.yoruser-rec-nav__counter');
-
-                        // Создаём слайдер, передавая контейнер и счётчик
                         var sliderObj = makeRecommendationSlider(cat.items, lineDiv, counterEl);
                         lineDiv.append(sliderObj.element);
 
-                        // Кнопки навигации
                         lineDiv.find('.yoruser-rec-nav__btn[data-dir="next"]').on('hover:enter', sliderObj.goNext);
                         lineDiv.find('.yoruser-rec-nav__btn[data-dir="prev"]').on('hover:enter', sliderObj.goPrev);
 
