@@ -148,25 +148,24 @@
                     loadGenres('movie', function () {
                         loadGenres('tv', function () {
                             recBlocks.forEach(function (cat) {
+                                // Футер: < Рекомендации 7 / 12 >
                                 var lineDiv = $(
                                     '<div class="yoruser-summary-line yoruser-summary-line--rec selector">' +
-                                        '<div class="yoruser-rec-zone yoruser-rec-zone--left"></div>' +
-                                        '<div class="yoruser-rec-zone yoruser-rec-zone--right"></div>' +
                                         '<div class="yoruser-rec-footer">' +
+                                            '<div class="yoruser-rec-btn yoruser-rec-btn--left">◄</div>' +
                                             '<div class="yoruser-rec-footer__title">Рекомендации</div>' +
                                             '<div class="yoruser-rec-footer__counter">1 / ' + cat.items.length + '</div>' +
+                                            '<div class="yoruser-rec-btn yoruser-rec-btn--right">►</div>' +
                                         '</div>' +
                                     '</div>'
                                 );
                                 var counterEl = lineDiv.find('.yoruser-rec-footer__counter');
                                 var slider = makeRecommendationSlider(cat.items, lineDiv, counterEl);
-                                lineDiv.find('.yoruser-rec-slider').remove();
                                 lineDiv.find('.yoruser-rec-footer').before(slider);
 
-                                lineDiv.find('.yoruser-rec-zone--left').on('click', recNav.prev);
-                                lineDiv.find('.yoruser-rec-zone--right').on('click', recNav.next);
+                                lineDiv.find('.yoruser-rec-btn--left').on('click', recNav.prev);
+                                lineDiv.find('.yoruser-rec-btn--right').on('click', recNav.next);
 
-                                // КЛЮЧ: запоминаем блок как last, чтобы move('down') шёл от него
                                 lineDiv.on('hover:focus', function () {
                                     window.__yoruser_summary_last = lineDiv[0];
                                     Lampa.Controller.toggle('yoruser_rec');
