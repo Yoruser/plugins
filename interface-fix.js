@@ -1,8 +1,7 @@
 /**
  * Plugin: Interface Fix
- *   v4.3 — к фиксам v4.2 добавлено:
- *   3. Быстрое меню в правой зоне шапки карточки (.full-start):
- *      пункты ведут в «Избранное» и «Историю».
+ *   v4.4 — быстрое меню в шапке карточки (поиск по нескольким классам)
+ *   + фиксы v4.2 (скрытие «Сейчас смотрят» + постеров в эпизодах)
  *
  *   Автор: yoruser | Лицензия: MIT
  */
@@ -15,7 +14,7 @@
     var MENU_CLS = 'iface-quick-menu';
 
     // ============================================================
-    // 1. СТИЛИ: скрытие «Сейчас смотрят» + постеров в эпизодах + меню
+    // 1. СТИЛИ
     // ============================================================
     if (!document.getElementById(STYLE_ID)) {
         var s = document.createElement('style');
@@ -26,23 +25,13 @@
             '.card-episode__footer .card__img{display:none!important}',
             '.card-episode__footer{grid-template-columns:1fr!important;gap:0!important}',
             '.card-episode__footer{padding-left:0!important;margin-left:0!important}',
-            '.card-episode__footer .card__left{margin-left:0!important;padding-left:0!important;width:100%!important}',
-
-            // --- быстрое меню в шапке ---
-            '.full-start{position:relative!important}',
-            '.' + MENU_CLS + '{position:absolute;top:1.2em;right:1.2em;z-index:30;' +
-                'display:flex;flex-direction:column;gap:.5em;}',
-            '.' + MENU_CLS + ' .iface-quick-item{padding:.5em 1.1em;border-radius:.5em;' +
-                'background:rgba(0,0,0,.45);color:#fff;font-size:1em;cursor:pointer;' +
-                'border:1px solid rgba(255,255,255,.12);white-space:nowrap;}',
-            '.' + MENU_CLS + ' .iface-quick-item.focus{background:rgba(255,255,255,.18);' +
-                'border-color:rgba(255,255,255,.5);}'
+            '.card-episode__footer .card__left{margin-left:0!important;padding-left:0!important;width:100%!important}'
         ].join('\n');
         document.head.appendChild(s);
     }
 
     // ============================================================
-    // 2. МЕНЮ «ФИКСЫ» + ТУМБЛЕР «СЕЙЧАС СМОТРЯТ»
+    // 2. МЕНЮ «ФИКСЫ» + ТУМБЛЕР
     // ============================================================
     var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
                '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/>' +
@@ -88,7 +77,7 @@
     }
 
     // ============================================================
-    // 3. БЫСТРОЕ МЕНЮ В ШАПКЕ
+    // 3. БЫСТРОЕ МЕНЮ В ШАПКЕ (широкий поиск контейнера)
     // ============================================================
     var NAV = [
         { label: 'Избранное', component: 'bookmarks' },
@@ -98,7 +87,7 @@
     var lastNav = 0;
     function go(item) {
         var now = Date.now();
-        if (now - lastNav < 400) return;   // защита от двойного срабатывания (click + hover:enter)
+        if (now - lastNav < 400) return;
         lastNav = now;
         try {
             Lampa.Activity.push({ url: '', component: item.component, title: item.label });
@@ -107,36 +96,60 @@
         }
     }
 
-    function injectMenu() {
-        var heads = document.querySelectorAll('.full-start');
-        for (var i = 0; i < heads.length; i++) {
-            var head = heads[i];
-            if (head.querySelector('.' + MENU_CLS)) continue;   // уже вставлено
-
-            var box = document.createElement('div');
-            box.className = MENU_CLS;
-
-            for (var k = 0; k < NAV.length; k++) {
-                (function (item) {
-                    var el = document.createElement('div');
-                    el.className = 'iface-quick-item selector';   // .selector — для фокуса/пульта
-                    el.textContent = item.label;
-                    el.addEventListener('click', function () { go(item); });
-                    if (window.jQuery) jQuery(el).on('hover:enter', function () { go(item); });
-                    box.appendChild(el);
-                })(NAV[k]);
-            }
-
-            head.appendChild(box);
-
-            // попытка добавить пункты в коллекцию контроллера (чтобы работал пульт)
-            if (Lampa.Controller && Lampa.Controller.collectionAppend) {
-                var items = box.querySelectorAll('.selector');
-                for (var m = 0; m < items.length; m++) {
-                    try { Lampa.Controller.collectionAppend(items[m]); } catch (e) {}
-                }
+    // Поиск контейнера шапки по нескольким возможным классам
+    function findHeroContainer() {
+        // Приоритет: от наиболее специфичного к общему
+        var selectors = [
+            '.full-start',
+            '.new-interface .full-start',
+            '.new-interface-info',
+            '.full-start__background',
+            '[class*="full-start"]',
+            '[class*="hero"]',
+            '[class*="header"]'
+        ];
+        for (var i = 0; i < selectors.length; i++) {
+            var el = document.querySelector(selectors[i]);
+            if (el) {
+                console.log('[Interface Fix] Найден контейнер:', selectors[i], el);
+                return el;
             }
         }
+        return null;
+    }
+
+    function injectMenu() {
+        var hero = findHeroContainer();
+        if (!hero) {
+            console.log('[Interface Fix] Контейнер шапки не найден');
+            return;
+        }
+        if (hero.querySelector('.' + MENU_CLS)) return; // уже вставлено
+
+        var box = document.createElement('div');
+        box.className = MENU_CLS;
+        // Inline-стили для гарантированного позиционирования
+        box.style.cssText = 'position:absolute;top:1.2em;right:1.2em;z-index:9999;' +
+            'display:flex;flex-direction:column;gap:.5em;';
+
+        for (var k = 0; k < NAV.length; k++) {
+            (function (item) {
+                var el = document.createElement('div');
+                el.className = 'iface-quick-item selector';
+                el.textContent = item.label;
+                el.style.cssText = 'padding:.5em 1.1em;border-radius:.5em;' +
+                    'background:rgba(0,0,0,.7);color:#fff;font-size:1em;cursor:pointer;' +
+                    'border:1px solid rgba(255,255,255,.3);white-space:nowrap;';
+                el.addEventListener('click', function () { go(item); });
+                if (window.jQuery) jQuery(el).on('hover:enter', function () { go(item); });
+                box.appendChild(el);
+            })(NAV[k]);
+        }
+
+        // Гарантируем, что родитель позиционирован относительно
+        hero.style.position = 'relative';
+        hero.appendChild(box);
+        console.log('[Interface Fix] Меню вставлено в', hero.className);
     }
 
     // ============================================================
