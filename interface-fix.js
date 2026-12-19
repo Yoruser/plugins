@@ -1,8 +1,6 @@
 /**
  * Plugin: Interface Fix
- *   v2.3 — меню «Фиксы» + переключатель «Сейчас смотрят».
- *   Фиксы: иконка undefined убрана; скрытие строго по .items-line (без тёмного фона);
- *          повтор применения при закрытии настроек.
+ *   v2.4 — параметры внутри раздела "Интерфейс" + иконка-гамбургер
  */
 (function () {
     'use strict';
@@ -13,6 +11,13 @@
     var STYLE_ID = 'iface_fix_styles';
     var SETTINGS_DONE = false;
 
+    // Иконка "три параллельные линии" (гамбургер)
+    var FIXES_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+        '<line x1="3" y1="6" x2="21" y2="6"/>' +
+        '<line x1="3" y1="12" x2="21" y2="12"/>' +
+        '<line x1="3" y1="18" x2="21" y2="18"/>' +
+        '</svg>';
+
     // 1. Стиль
     if (!document.getElementById(STYLE_ID)) {
         var s = document.createElement('style');
@@ -21,39 +26,55 @@
         document.head.appendChild(s);
     }
 
-    // 2. Регистрация меню — icon обязателен, иначе лезет "undefined"
+    // 2. Регистрация — добавляем параметр в существующий раздел "Интерфейс"
     function registerSettings() {
         if (SETTINGS_DONE) return;
-        if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
-        Lampa.SettingsApi.addComponent({ component: 'fixes', name: 'Фиксы', icon: '' });
-        Lampa.SettingsApi.addParam({
-            component: 'fixes',
-            param: { name: 'fixes_now_watch', type: 'trigger', default: true },
-            field: { name: 'Сейчас смотрят', description: 'Показывать блок «Сейчас смотрят» на главной' }
-        });
-        SETTINGS_DONE = true;
+        if (!Lampa.SettingsApi || !Lampa.SettingsApi.addParam) return;
+
+        // Пробуем добавить в компонент "interface" (штатный раздел "Интерфейс")
+        // Если не сработает — создаём отдельный раздел с иконкой
+        try {
+            Lampa.SettingsApi.addParam({
+                component: 'interface',  // штатный раздел "Интерфейс"
+                param: { name: 'fixes_now_watch', type: 'trigger', default: true },
+                field: { name: 'Сейчас смотрят', description: 'Показывать блок «Сейчас смотрят» на главной', icon: FIXES_ICON }
+            });
+            SETTINGS_DONE = true;
+            console.log('[Interface Fix] ✅ Параметр добавлен в раздел "Интерфейс"');
+        } catch (e) {
+            console.error('[Interface Fix] Не удалось добавить в "interface", создаю отдельный раздел:', e);
+            // Запасной вариант: отдельный раздел с иконкой
+            if (Lampa.SettingsApi.addComponent) {
+                Lampa.SettingsApi.addComponent({ component: 'fixes', name: 'Фиксы', icon: FIXES_ICON });
+                Lampa.SettingsApi.addParam({
+                    component: 'fixes',
+                    param: { name: 'fixes_now_watch', type: 'trigger', default: true },
+                    field: { name: 'Сейчас смотрят', description: 'Показывать блок «Сейчас смотрят» на главной' }
+                });
+                SETTINGS_DONE = true;
+                console.log('[Interface Fix] ✅ Создан отдельный раздел "Фиксы" с иконкой');
+            }
+        }
     }
+
     var regTimer = setInterval(function () {
         if (Lampa.SettingsApi) { clearInterval(regTimer); registerSettings(); }
     }, 300);
     if (window.appready) registerSettings();
     else Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') registerSettings(); });
 
-    // 3. Скрытие: поднимаемся строго до ближайшего .items-line — выше не идём
+    // 3. Скрытие
     function apply() {
         var show = Lampa.Storage.get('fixes_now_watch', true);
-
-        // снять старое скрытие (обратимость)
         var hidden = document.querySelectorAll('.' + HIDE_CLS);
         for (var i = 0; i < hidden.length; i++) hidden[i].classList.remove(HIDE_CLS);
         if (show) return;
 
-        // найти заголовок блока
         var titles = document.querySelectorAll('.items-line__title');
         for (var j = 0; j < titles.length; j++) {
             if (!TITLE_RE.test(titles[j].textContent)) continue;
             var line = titles[j].closest ? titles[j].closest('.items-line') : null;
-            if (!line) { // fallback для старых webview без closest()
+            if (!line) {
                 line = titles[j].parentElement;
                 while (line && line !== document.body && !line.classList.contains('items-line'))
                     line = line.parentElement;
@@ -69,7 +90,6 @@
         t = setTimeout(apply, 250);
     }).observe(document.body, { childList: true, subtree: true });
 
-    // 4. Мгновенное применение при выходе из настроек
     Lampa.Listener.follow('settings', function (e) {
         if (e.type === 'close') apply();
     });
