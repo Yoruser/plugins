@@ -28,7 +28,6 @@ window.YoruserSummaryStyles = `
     background-repeat: no-repeat;
     padding: 1.5em 0;
     margin: 0 1em 1.6em;
-    min-height: 320px;
     transition: background-image 0.4s ease;
 }
 .yoruser-summary-line--rec::before {
@@ -76,26 +75,27 @@ window.YoruserSummaryStyles = `
 /* Слайдер */
 .yoruser-rec-slider {
     display: flex;
-    align-items: stretch;
+    align-items: center;
     position: relative;
     z-index: 5;
-    height: 100%;
 }
 
-/* Боковые зоны навигации */
+/* Боковые зоны навигации — фиксированная высота, без фона */
 .yoruser-rec-slider__nav {
     width: 80px;
+    height: 80px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: background 0.2s;
-    background: rgba(255,255,255,0.1);
+    transition: opacity 0.2s;
+    background: transparent;
 }
 .yoruser-rec-slider__nav:hover,
 .yoruser-rec-slider__nav.focus {
-    background: rgba(255,255,255,0.25);
+    background: transparent;
+    opacity: 0.8;
 }
 .yoruser-rec-slider__nav-arrow {
     font-size: 2em;
