@@ -1,6 +1,6 @@
 /**
  * Plugin: Interface Fix
- *   v4.11 — перемещение года и страны из верхней части в нижнюю
+ *   v4.12 — перемещение года/страны (.new-interface-info__head) в конец блока
  *   + все предыдущие фиксы (меню, эпизоды, «Сейчас смотрят»)
  *
  *   Автор: yoruser | Лицензия: MIT
@@ -8,7 +8,7 @@
 (function () {
     'use strict';
     if (typeof Lampa === 'undefined') return;
-    console.log('[Interface Fix] v4.11 загружен');
+    console.log('[Interface Fix] v4.12 загружен');
 
     var HIDE_CLS = 'iface-hidden-line';
     var STYLE_ID = 'iface_fix_styles';
@@ -26,7 +26,10 @@
             '.card-episode__footer{padding-left:0!important;margin-left:0!important}',
             '.card-episode__footer .card__left{margin-left:0!important;padding-left:0!important;width:100%!important}',
             '.' + MENU_CLS + ' .iface-quick-item.focus{background:rgba(255,255,255,.22);border-color:#fff;}',
-            '.' + OFF_CLS + '{display:none!important}'
+            '.' + OFF_CLS + '{display:none!important}',
+            /* Стили для перемещённого года/страны */
+            '.new-interface-info__body .new-interface-info__head.moved{' +
+                'margin-top:1.2em;opacity:0.7;font-size:0.9em;}'
         ].join('\n');
         document.head.appendChild(s);
     }
@@ -97,10 +100,8 @@
 
     function injectMenu() {
         var hero = findHero();
-        if (!hero) { console.log('[Interface Fix] .new-interface-info не найден'); return; }
+        if (!hero) return;
         if (hero.querySelector('.' + MENU_CLS)) return;
-
-        console.log('[Interface Fix] герой найден:', hero.className);
 
         var box = document.createElement('div');
         box.className = MENU_CLS;
@@ -122,7 +123,6 @@
         }
 
         hero.appendChild(box);
-        console.log('[Interface Fix] меню вставлено в .new-interface-info');
     }
 
     function toggleMenu() {
@@ -135,24 +135,20 @@
         }
     }
 
-    // Перемещение года и страны вниз
+    // Перемещение года/страны (.new-interface-info__head) в конец __body
     function moveYearCountry() {
-        var hero = findHero();
-        if (!hero) return;
-        if (hero.dataset.yearMoved) return; // уже перемещено
+        var body = document.querySelector('.new-interface-info__body');
+        if (!body) return;
+        if (body.dataset.yearMoved) return; // уже перемещено
 
-        // Находим первый дочерний элемент (обычно это год+страна)
-        var firstChild = hero.firstElementChild;
-        if (!firstChild) return;
+        var head = body.querySelector('.new-interface-info__head');
+        if (!head) return;
 
-        // Проверяем, что это текстовый блок с годом (содержит 4 цифры)
-        var text = firstChild.textContent || '';
-        if (/\d{4}/.test(text)) {
-            // Перемещаем в конец
-            hero.appendChild(firstChild);
-            hero.dataset.yearMoved = 'true';
-            console.log('[Interface Fix] год и страна перемещены вниз');
-        }
+        // Перемещаем в конец body
+        body.appendChild(head);
+        head.classList.add('moved'); // добавляем стиль для отступа/прозрачности
+        body.dataset.yearMoved = 'true';
+        console.log('[Interface Fix] год и страна перемещены вниз');
     }
 
     apply(); reorder(); injectMenu(); toggleMenu(); moveYearCountry();
