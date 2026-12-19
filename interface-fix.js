@@ -1,18 +1,14 @@
 /**
  * Plugin: Interface Fix
- *   v4.8 — с диагностическими логами для поиска проблемы
+ *   v4.10 — точный якорь .new-interface-info (pos=relative, есть везде)
+ *   + переключатель меню + фиксы эпизодов + скрытие «Сейчас смотрят»
  *
  *   Автор: yoruser | Лицензия: MIT
  */
 (function () {
     'use strict';
-    console.log('[Interface Fix] Плагин загружен');
-    
-    if (typeof Lampa === 'undefined') {
-        console.log('[Interface Fix] Lampa не определена, выход');
-        return;
-    }
-    console.log('[Interface Fix] Lampa найдена');
+    if (typeof Lampa === 'undefined') return;
+    console.log('[Interface Fix] v4.10 загружен');
 
     var HIDE_CLS = 'iface-hidden-line';
     var STYLE_ID = 'iface_fix_styles';
@@ -33,7 +29,6 @@
             '.' + OFF_CLS + '{display:none!important}'
         ].join('\n');
         document.head.appendChild(s);
-        console.log('[Interface Fix] Стили добавлены');
     }
 
     var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
@@ -42,39 +37,20 @@
 
     var DONE = false;
     function register() {
-        console.log('[Interface Fix] register() вызван, DONE =', DONE);
         if (DONE) return;
-        if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) {
-            console.log('[Interface Fix] SettingsApi не готов');
-            return;
-        }
+        if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
         Lampa.SettingsApi.addComponent({ component: 'fixes', name: 'Фиксы', icon: ICON });
         Lampa.SettingsApi.addParam({ component: 'fixes',
             param: { name: 'fixes_now_watch', type: 'trigger', default: true },
             field: { name: 'Сейчас смотрят', description: 'Показывать блок на главной' } });
         Lampa.SettingsApi.addParam({ component: 'fixes',
             param: { name: 'fixes_quick_menu', type: 'trigger', default: true },
-            field: { name: 'Быстрое меню', description: 'Показывать меню в шапке карточки' } });
+            field: { name: 'Быстрое меню', description: 'Показывать меню в шапке' } });
         DONE = true;
-        console.log('[Interface Fix] Меню Фиксы зарегистрировано');
     }
-    
-    var rt = setInterval(function () { 
-        if (Lampa.SettingsApi) { 
-            clearInterval(rt); 
-            register(); 
-        } 
-    }, 300);
-    
-    if (window.appready) {
-        console.log('[Interface Fix] appready = true, вызываю register()');
-        register();
-    } else if (Lampa.Listener) {
-        console.log('[Interface Fix] Жду app:ready');
-        Lampa.Listener.follow('app', function (e) { 
-            if (e.type === 'ready') register(); 
-        });
-    }
+    var rt = setInterval(function () { if (Lampa.SettingsApi) { clearInterval(rt); register(); } }, 300);
+    if (window.appready) register();
+    else if (Lampa.Listener) Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') register(); });
 
     function reorder() {
         var f = document.querySelector('[data-component="fixes"]');
@@ -106,7 +82,6 @@
         { label: 'Избранное', component: 'bookmarks' },
         { label: 'История',   component: 'history' }
     ];
-
     var lastNav = 0;
     function go(item) {
         var now = Date.now();
@@ -116,19 +91,17 @@
         catch (e) { console.error('[Interface Fix] nav error', e); }
     }
 
+    // ТОЧНЫЙ якорь: .new-interface-info (pos=relative, есть везде)
+    function findHero() {
+        return document.querySelector('.new-interface-info');
+    }
+
     function injectMenu() {
-        console.log('[Interface Fix] injectMenu() вызван');
-        var hero = document.querySelector('.full-start');
-        if (!hero) {
-            console.log('[Interface Fix] .full-start не найден');
-            return;
-        }
-        console.log('[Interface Fix] .full-start найден:', hero);
-        
-        if (hero.querySelector('.' + MENU_CLS)) {
-            console.log('[Interface Fix] Меню уже есть');
-            return;
-        }
+        var hero = findHero();
+        if (!hero) { console.log('[Interface Fix] .new-interface-info не найден'); return; }
+        if (hero.querySelector('.' + MENU_CLS)) return;
+
+        console.log('[Interface Fix] герой найден:', hero.className);
 
         var box = document.createElement('div');
         box.className = MENU_CLS;
@@ -149,35 +122,21 @@
             })(NAV[k]);
         }
 
-        hero.style.position = 'relative';
         hero.appendChild(box);
-        console.log('[Interface Fix] Меню вставлено');
+        console.log('[Interface Fix] меню вставлено в .new-interface-info');
     }
 
     function toggleMenu() {
         var raw = Lampa.Storage.get('fixes_quick_menu', true);
-        console.log('[Interface Fix] toggleMenu() raw =', raw, 'type =', typeof raw);
         var enabled = raw !== false && raw !== 'false';
-        console.log('[Interface Fix] enabled =', enabled);
-        
         var menus = document.querySelectorAll('.' + MENU_CLS);
-        console.log('[Interface Fix] Найдено меню:', menus.length);
         for (var i = 0; i < menus.length; i++) {
-            if (enabled) {
-                menus[i].classList.remove(OFF_CLS);
-                console.log('[Interface Fix] Класс удалён с меню', i);
-            } else {
-                menus[i].classList.add(OFF_CLS);
-                console.log('[Interface Fix] Класс добавлен к меню', i);
-            }
+            if (enabled) menus[i].classList.remove(OFF_CLS);
+            else menus[i].classList.add(OFF_CLS);
         }
     }
 
-    console.log('[Interface Fix] Запуск apply/reorder/injectMenu/toggleMenu');
-    apply(); 
-    reorder(); 
-    injectMenu(); 
-    toggleMenu();
+    apply(); reorder(); injectMenu(); toggleMenu();
 
     var t = null;
     new MutationObserver(function () {
@@ -189,6 +148,4 @@
         if (e.type === 'open' || e.type === 'close') setTimeout(reorder, 0);
         if (e.type === 'close') { apply(); toggleMenu(); }
     });
-    
-    console.log('[Interface Fix] Инициализация завершена');
 })();
