@@ -3,7 +3,7 @@
 
     function isRecommendationBlock(cat) {
         var title = (cat.title || '').toLowerCase();
-        return title.indexOf('рекомендуем') >= 0 || 
+        return title.indexOf('рекомендуем') >= 0 ||
                title.indexOf('рекоменд') >= 0 ||
                title.indexOf('похож') >= 0;
     }
@@ -62,14 +62,14 @@
         var title = item.title || item.name || 'Без названия';
         var year = ((item.release_date || item.first_air_date || '0000') + '').slice(0, 4);
         var description = item.overview || 'Описание отсутствует';
-        
-        if (description.length > 150) {
-            description = description.substring(0, 150) + '...';
+
+        if (description.length > 250) {
+            description = description.substring(0, 250) + '...';
         }
 
         var imageUrl = '';
         if (item.backdrop_path) {
-            imageUrl = Lampa.Api.img(item.backdrop_path, 'w500');
+            imageUrl = Lampa.Api.img(item.backdrop_path, 'w780');
         } else if (item.poster_path) {
             imageUrl = Lampa.Api.img(item.poster_path);
         } else if (item.backdrop) {
@@ -84,8 +84,10 @@
                     '<img src="' + (imageUrl || './img/img_broken.svg') + '" alt="' + title + '">' +
                 '</div>' +
                 '<div class="yoruser-summary-wide-card__content">' +
-                    '<div class="yoruser-summary-wide-card__title">' + title + '</div>' +
-                    (year && year !== '0000' ? '<div class="yoruser-summary-wide-card__year">' + year + '</div>' : '') +
+                    '<div class="yoruser-summary-wide-card__header">' +
+                        '<div class="yoruser-summary-wide-card__title">' + title + '</div>' +
+                        (year && year !== '0000' ? '<div class="yoruser-summary-wide-card__year">' + year + '</div>' : '') +
+                    '</div>' +
                     '<div class="yoruser-summary-wide-card__description">' + description + '</div>' +
                 '</div>' +
             '</div>'
@@ -136,7 +138,6 @@
                         }
                     });
 
-                    // Блок рекомендаций с кнопкой "Ещё"
                     recommendationBlocks.forEach(function (cat) {
                         var lineDiv = $(
                             '<div class="yoruser-summary-line yoruser-summary-line--wide">' +
@@ -145,7 +146,7 @@
                             '</div>'
                         );
                         var wrap = lineDiv.find('.yoruser-summary-line__cards--wide');
-                        
+
                         var VISIBLE_COUNT = 6;
                         var visibleItems = cat.items.slice(0, VISIBLE_COUNT);
                         var hiddenItems = cat.items.slice(VISIBLE_COUNT);
@@ -164,7 +165,6 @@
                             );
 
                             moreButton.on('hover:enter', function () {
-                                // Показываем все карточки
                                 hiddenItems.forEach(function (item) {
                                     var card = makeWideCard(item);
                                     if (card) wrap.append(card);
@@ -178,7 +178,6 @@
                         body.append(lineDiv);
                     });
 
-                    // Обычные блоки
                     regularBlocks.forEach(function (cat) {
                         if (Lampa.Line) {
                             var line = new Lampa.Line({
