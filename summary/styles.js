@@ -37,15 +37,10 @@ window.YoruserSummaryStyles = `
     right: 20px;
     display: flex;
     align-items: center;
-    gap: 0.8em;
+    gap: 0.5em;
     z-index: 10;
 }
-.yoruser-rec-footer__title {
-    font-size: 1.5em;
-    font-weight: 600;
-    color: #000;
-    line-height: 1.2;
-}
+.yoruser-rec-footer__title,
 .yoruser-rec-footer__counter {
     font-size: 1.5em;
     font-weight: 600;
@@ -53,26 +48,25 @@ window.YoruserSummaryStyles = `
     line-height: 1.2;
 }
 
-/* Кнопки вокруг футера (только мышь, без class selector) */
+/* Стрелки без кружков — только символ */
 .yoruser-rec-btn {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: rgba(0,0,0,0.35);
-    color: #fff;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    width: auto;
+    height: auto;
+    padding: 0 0.2em;
+    color: #000;
     font-size: 1.4em;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: background 0.2s, transform 0.2s;
+    transition: opacity 0.2s;
     user-select: none;
     flex-shrink: 0;
 }
-.yoruser-rec-btn:hover {
-    background: rgba(0,0,0,0.6);
-    transform: scale(1.08);
-}
+.yoruser-rec-btn:hover { opacity: 0.55; }
 
 /* Слайдер */
 .yoruser-rec-slider { position: relative; z-index: 5; }
@@ -80,7 +74,7 @@ window.YoruserSummaryStyles = `
     display: flex;
     gap: 2em;
     align-items: flex-start;
-    padding: 0 120px;
+    padding: 0 1em 0 0;   /* слева 0 — постер вровень с карточками других строк */
 }
 .yoruser-rec-slider__poster {
     width: 300px;
