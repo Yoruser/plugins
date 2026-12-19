@@ -1,67 +1,57 @@
 /**
- * Interface Fix — DIAGNOSTIC v2 (ждёт загрузки блока, потом показывает DOM)
- * Подключи как плагин → зайди на экран с блоком → подожди пару секунд →
- * появится зелёное окно. Скринь его и пришли мне. Клик по окну — закрыть.
+ * Plugin: Interface Fix
+ *   v1.0 — блоки «Недавние/Ближайшие выходы эпизодов» (штатная Lampa: items-line / card-episode)
+ *          скрывает постер сериала в нижнем ряду И растягивает описание на всю ширину.
+ *   Не зависит от interface.js и shikimori.js.
+ * Original screens: Lampa «Расписание» (items-line__title = «…выходы эпизодов»)
  */
 (function () {
-  'use strict';
-  if (typeof Lampa === 'undefined') return;
+    'use strict';
+    if (typeof Lampa === 'undefined') return;
 
-  var RE  = /выходы|эпизодов/i;                       // заголовок блока
-  var RE2 = /выходы|эпизод|расписан|недавн|ближайш/i; // запасной список
+    var RE     = /выходы\s+эпизодов/i;        // ловит и «Недавние», и «Ближайшие»
+    var MARKER = 'iface-fix-episodes';
+    var STYLE_ID = 'iface_fix_episodes_style';
 
-  function findHeading() {
-    var all = document.querySelectorAll('*'), best = null;
-    for (var i = 0; i < all.length; i++) {
-      var el = all[i];
-      if (!RE.test(el.textContent)) continue;
-      var childHas = false;
-      for (var j = 0; j < el.children.length; j++)
-        if (RE.test(el.children[j].textContent)) { childHas = true; break; }
-      if (!childHas) { best = el; break; }   // самый глубокий = сам заголовок
+    // 1. Стили: схлопываем строку footer в block, прячем постер, растягиваем текст
+    if (!document.getElementById(STYLE_ID)) {
+        var s = document.createElement('style');
+        s.id = STYLE_ID;
+        s.textContent =
+            '.iface-fix-episodes .card-episode__footer{display:block!important;}' +
+            '.iface-fix-episodes .card-episode__footer .card_imgbox{display:none!important;}' +
+            '.iface-fix-episodes .card-episode__footer .card__left{' +
+                'width:100%!important;max-width:100%!important;' +
+                'margin:0!important;padding-left:0!important;float:none!important;' +
+            '}';
+        document.head.appendChild(s);
     }
-    return best;
-  }
 
-  function candidates() {
-    var out = [], all = document.querySelectorAll('*');
-    for (var i = 0; i < all.length; i++) {
-      var el = all[i], t = (el.textContent || '').trim();
-      if (t.length >= 5 && t.length <= 80 && RE2.test(t) && el.children.length === 0)
-        out.push('<' + el.tagName.toLowerCase() + ' class="' + (el.className || '') + '"> ' + t);
+    // 2. Помечаем контейнер items-line, у которого заголовок = «…выходы эпизодов»
+    function closestLine(el) {                       // fallback для старых webview без closest()
+        var n = el;
+        while (n && n !== document.body) {
+            if (n.classList && n.classList.contains('items-line')) return n;
+            n = n.parentElement;
+        }
+        return null;
     }
-    return out.slice(0, 25);
-  }
-
-  function show(text) {
-    var box = document.createElement('div');
-    box.style.cssText = 'position:fixed;inset:0;z-index:999999;background:#000;color:#0f0;' +
-      'font:12px/1.4 monospace;white-space:pre-wrap;overflow:auto;padding:1em;';
-    box.textContent = text;
-    box.onclick = function () { box.remove(); };
-    document.body.appendChild(box);
-  }
-
-  function run() {
-    var h = findHeading();
-    if (!h) return false;
-    var p1 = h.parentElement || h, p2 = p1.parentElement || p1;
-    show('=== HEAD ===\n' + h.outerHTML +
-         '\n\n=== PARENT ===\n' + p1.outerHTML.slice(0, 3000) +
-         '\n\n=== PARENT^2 ===\n' + p2.outerHTML.slice(0, 3000));
-    return true;
-  }
-
-  var tries = 0, max = 150;
-  var iv = setInterval(function () {
-    tries++;
-    if (run() || tries >= max) {
-      clearInterval(iv);
-      if (!findHeading())
-        show('Заголовок не найден за 60с.\n\n=== КАНДИДАТЫ (листай) ===\n' + candidates().join('\n'));
+    function tagBlocks(root) {
+        var titles = (root || document).querySelectorAll('.items-line__title');
+        for (var i = 0; i < titles.length; i++) {
+            if (!RE.test(titles[i].textContent)) continue;
+            var line = closestLine(titles[i]);
+            if (line) line.classList.add(MARKER);
+        }
     }
-  }, 400);
 
-  var mo = new MutationObserver(function () { if (run()) { clearInterval(iv); mo.disconnect(); } });
-  mo.observe(document.body, { childList: true, subtree: true });
+    // 3. Первичный проход + ожидание асинхронной загрузки расписания
+    tagBlocks();
+    var t = null;
+    new MutationObserver(function (ms) {
+        clearTimeout(t);
+        t = setTimeout(function () {
+            for (var i = 0; i < ms.length; i++) tagBlocks(ms[i].target);
+        }, 200);
+    }).observe(document.body, { childList: true, subtree: true });
 })();
