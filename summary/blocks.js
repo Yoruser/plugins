@@ -12,16 +12,13 @@
         if (!item || !item.id || (!item.poster_path && !item.img && !item.poster)) {
             return null;
         }
-
         try {
             if (Lampa.Card) {
                 var cardObj = new Lampa.Card(item, {});
                 cardObj.onEnter = function (cardEl, data) {
                     Lampa.Activity.push({
-                        component: 'full',
-                        id: data.id,
-                        method: data.name ? 'tv' : 'movie',
-                        card: data
+                        component: 'full', id: data.id,
+                        method: data.name ? 'tv' : 'movie', card: data
                     });
                 };
                 cardObj.onFocus = function (cardEl) {
@@ -33,7 +30,6 @@
         } catch (e) {
             console.warn('[Сводка] Lampa.Card не сработал:', e.message);
         }
-
         item.release_year = ((item.release_date || item.first_air_date || '0000') + '').slice(0, 4);
         var card = Lampa.Template.get('card', item);
         var img = card.find('.card__img')[0] || card.find('img')[0];
@@ -51,28 +47,32 @@
         return card;
     }
 
-    // Получить жанры фильма
     function getGenres(item) {
         if (item.genres && Array.isArray(item.genres)) {
             return item.genres.map(function (g) { return g.name || ''; }).filter(Boolean).join(', ');
         }
-        if (item.genre_ids && Array.isArray(item.genre_ids)) {
-            return item.genre_ids.join(', ');
-        }
         return '';
     }
 
-    // Получить URL постера
+    // Вертикальный постер для самой карточки
     function getPosterUrl(item) {
-        if (item.backdrop_path) return Lampa.Api.img(item.backdrop_path, 'w1280');
-        if (item.poster_path) return Lampa.Api.img(item.poster_path);
-        if (item.backdrop) return item.backdrop;
+        if (item.poster_path) return Lampa.Api.img(item.poster_path, 'w500');
         if (item.poster) return item.poster;
+        if (item.img) return item.img;
         return './img/img_broken.svg';
     }
 
-    // Создать слайдер рекомендаций
-    function makeRecommendationSlider(items) {
+    // Широкий фон для подложки блока (backdrop, иначе постер)
+    function getBackgroundUrl(item) {
+        if (item.backdrop_path) return Lampa.Api.img(item.backdrop_path, 'w1280');
+        if (item.backdrop) return item.backdrop;
+        if (item.poster_path) return Lampa.Api.img(item.poster_path, 'w780');
+        return '';
+    }
+
+    // Слайдер рекомендаций. blockEl — контейнер строки (для фона),
+    // counterEl — элемент счётчика в заголовке (для починки).
+    function makeRecommendationSlider(items, blockEl, counterEl) {
         var currentIndex = 0;
 
         function renderSlider() {
@@ -84,16 +84,30 @@
             var genres = getGenres(item);
             var description = item.overview || 'Описание отсутствует';
             var posterUrl = getPosterUrl(item);
+            var bgUrl = getBackgroundUrl(item);
 
-            // Обновить содержимое
-            slider.find('.yoruser-rec-slider__poster-img').attr('src', posterUrl).attr('alt', title);
+            slider.find('.yoruser-rec-slider__poster-img')
+                .attr('src', posterUrl).attr('alt', title);
             slider.find('.yoruser-rec-slider__title').text(title);
             slider.find('.yoruser-rec-slider__genres').text(genres);
             slider.find('.yoruser-rec-slider__year').text(year && year !== '0000' ? year : '');
             slider.find('.yoruser-rec-slider__description').text(description);
-            slider.find('.yoruser-rec-nav__counter').text((currentIndex + 1) + ' / ' + items.length);
 
-            // Сохранить текущий item для обработчиков
+            // ПОЧИНЕННЫЙ счётчик — обновляем переданный элемент, а не ищем внутри слайдера
+            if (counterEl && counterEl.length) {
+                counterEl.text((currentIndex + 1) + ' / ' + items.length);
+            }
+
+            // Фон блока из постера с затемнением для читаемости
+            if (blockEl && blockEl.length) {
+                var layer = 'linear-gradient(rgba(15,17,22,0.86), rgba(15,17,22,0.92))';
+                if (bgUrl) {
+                    blockEl.css('background-image', layer + ', url("' + bgUrl + '")');
+                } else {
+                    blockEl.css('background-image', layer);
+                }
+            }
+
             slider.data('currentItem', item);
         }
 
@@ -111,10 +125,8 @@
             var item = slider.data('currentItem');
             if (item && item.id) {
                 Lampa.Activity.push({
-                    component: 'full',
-                    id: item.id,
-                    method: item.name ? 'tv' : 'movie',
-                    card: item
+                    component: 'full', id: item.id,
+                    method: item.name ? 'tv' : 'movie', card: item
                 });
             }
         }
@@ -133,23 +145,17 @@
             '</div>'
         );
 
-        // Обработчики
-        slider.find('.yoruser-rec-slider__poster').on('hover:enter', function () {
-            openCurrent();
-        });
+        // Клик по постеру — открыть карточку фильма
+        slider.find('.yoruser-rec-slider__poster').on('hover:enter', openCurrent);
+        // Клик по правой области (инфо) — следующий фильм
+        slider.find('.yoruser-rec-slider__info').on('hover:enter', goNext);
 
-        slider.find('.yoruser-rec-slider__info').on('hover:enter', function () {
-            goNext();
-        });
-
-        // Начальный рендер
         renderSlider();
 
         return {
             element: slider,
             goNext: goNext,
-            goPrev: goPrev,
-            openCurrent: openCurrent
+            goPrev: goPrev
         };
     }
 
@@ -172,7 +178,6 @@
                             return it && it.id && (it.poster_path || it.img || it.poster || it.backdrop_path);
                         });
                         if (!items.length) return;
-
                         if (isRecommendationBlock(cat)) {
                             recommendationBlocks.push({ title: 'Рекомендации', items: items });
                         } else {
@@ -180,10 +185,8 @@
                         }
                     });
 
-                    // Блок рекомендаций — слайдер
                     recommendationBlocks.forEach(function (cat) {
-                        var sliderObj = makeRecommendationSlider(cat.items);
-
+                        // Сначала строим контейнер строки с заголовком и счётчиком
                         var lineDiv = $(
                             '<div class="yoruser-summary-line yoruser-summary-line--rec">' +
                                 '<div class="yoruser-summary-line__header">' +
@@ -197,41 +200,32 @@
                             '</div>'
                         );
 
-                        // Вставить слайдер
+                        var counterEl = lineDiv.find('.yoruser-rec-nav__counter');
+
+                        // Создаём слайдер, передавая контейнер и счётчик
+                        var sliderObj = makeRecommendationSlider(cat.items, lineDiv, counterEl);
                         lineDiv.append(sliderObj.element);
 
-                        // Обработчики кнопок навигации
-                        lineDiv.find('.yoruser-rec-nav__btn[data-dir="next"]').on('hover:enter', function () {
-                            sliderObj.goNext();
-                        });
-                        lineDiv.find('.yoruser-rec-nav__btn[data-dir="prev"]').on('hover:enter', function () {
-                            sliderObj.goPrev();
-                        });
+                        // Кнопки навигации
+                        lineDiv.find('.yoruser-rec-nav__btn[data-dir="next"]').on('hover:enter', sliderObj.goNext);
+                        lineDiv.find('.yoruser-rec-nav__btn[data-dir="prev"]').on('hover:enter', sliderObj.goPrev);
 
                         body.append(lineDiv);
                     });
 
-                    // Обычные блоки
                     regularBlocks.forEach(function (cat) {
                         if (Lampa.Line) {
                             var line = new Lampa.Line({
                                 title: cat.title,
                                 items: cat.items,
-                                params: {
-                                    items: {
-                                        mapping: 'line',
-                                        view: 7
-                                    }
-                                }
+                                params: { items: { mapping: 'line', view: 7 } }
                             });
                             line.create();
                             line.on('instance', function (item, data) {
                                 item.onEnter = function (cardEl, cardData) {
                                     Lampa.Activity.push({
-                                        component: 'full',
-                                        id: cardData.id,
-                                        method: cardData.name ? 'tv' : 'movie',
-                                        card: cardData
+                                        component: 'full', id: cardData.id,
+                                        method: cardData.name ? 'tv' : 'movie', card: cardData
                                     });
                                 };
                                 item.onFocus = function (cardEl) {
