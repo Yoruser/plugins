@@ -1,68 +1,42 @@
 /**
- * Plugin: Interface Fix  — v0.4 (черновик, до точного источника DOM)
- *   Блоки «Недавние/Ближайшие выходы эпизодов» = штатное Расписание Lampa,
- *   НЕ shikimori.js. Цель: убрать постер И растянуть описание на всю ширину.
+ * Interface Fix — DIAGNOSTIC (временный, для сбора DOM блока «выходы эпизодов»)
+ * Показывает HTML секции на экране. Скринь это окно и пришли мне.
  */
 (function () {
     'use strict';
     if (typeof Lampa === 'undefined') return;
 
-    const HEADING_RE = /выходы\s+эпизодов/i;
-    const MARKER = 'iface-fix-episodes';
-    const STYLE_ID = 'iface_fix_episodes_style';
-
-    if (!document.getElementById(STYLE_ID)) {
-        const style = document.createElement('style');
-        style.id = STYLE_ID;
-        style.textContent = `
-            /* 1. прячем постер */
-            .${MARKER} .card__image,
-            .${MARKER} .card__view,
-            .${MARKER} .card__poster { display: none !important; }
-
-            /* 2. трогаем ТОЛЬКО карточки, где был постер (плитки-эпизоды не тронем) */
-            .${MARKER} .card:has(.card__image),
-            .${MARKER} .card:has(.card__view),
-            .${MARKER} .card:has(.card__poster) {
-                display: block !important;          /* ломаем ряд [постер][текст] */
-                width: 100% !important;             /* описание на всю ширину */
-                min-height: 0 !important;
+    function dump() {
+        var re = /выходы\s+эпизодов/i;
+        var heading = null;
+        var all = document.querySelectorAll('*');
+        for (var i = 0; i < all.length; i++) {
+            var el = all[i];
+            if (!re.test(el.textContent)) continue;
+            // самый глубокий элемент, содержащий фразу
+            var deeper = false;
+            for (var j = 0; j < el.children.length; j++) {
+                if (re.test(el.children[j].textContent)) { deeper = true; break; }
             }
-            /* 3. сбрасываем смещения/ширины у детей, чтобы текст растянулся */
-            .${MARKER} .card:has(.card__image) > *,
-            .${MARKER} .card:has(.card__view) > *,
-            .${MARKER} .card:has(.card__poster) > * {
-                margin-left: 0 !important;
-                padding-left: 0 !important;
-                width: auto !important;
-                max-width: none !important;
-                flex: none !important;
-                float: none !important;
-            }
-        `;
-        document.head.appendChild(style);
-    }
-
-    function tagBlocks(root) {
-        const all = (root || document).querySelectorAll('*');
-        for (const el of all) {
-            if (el.childElementCount !== 0) continue;
-            if (!HEADING_RE.test(el.textContent)) continue;
-            let node = el.parentElement;
-            while (node && node !== document.body) {
-                if (node.querySelector('.card__image, .card__view, .card__poster')) {
-                    node.classList.add(MARKER);
-                    break;
-                }
-                node = node.parentElement;
-            }
+            if (!deeper) { heading = el; break; }
         }
+        if (!heading) { alert('[IFACE-FIX] Заголовок «выходы эпизодов» не найден'); return; }
+
+        // поднимаемся до контейнера, внутри которого реально есть карточки/картинки
+        var node = heading;
+        while (node && node !== document.body) {
+            if (node.querySelector('[class*="card"], img, [class*="poster"], [class*="image"]')) break;
+            node = node.parentElement;
+        }
+
+        var html = (node || heading.parentElement).outerHTML;
+        var box = document.createElement('div');
+        box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000;color:#0f0;' +
+            'font:12px monospace;white-space:pre-wrap;overflow:auto;padding:1em;';
+        box.textContent = html.slice(0, 4000);
+        box.onclick = function () { box.remove(); };
+        document.body.appendChild(box);
     }
 
-    tagBlocks();
-    let t = null;
-    new MutationObserver(function (ms) {
-        clearTimeout(t);
-        t = setTimeout(function () { ms.forEach(function (m) { tagBlocks(m.target); }); }, 200);
-    }).observe(document.body, { childList: true, subtree: true });
+    setTimeout(dump, 1500);
 })();
