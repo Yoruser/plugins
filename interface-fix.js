@@ -1,24 +1,28 @@
 /**
  * Plugin: Interface Fix
- *   v2.4 — параметры внутри раздела "Интерфейс" + иконка-гамбургер
+ *   v2.5 — раздел-подменю «Фиксы» (как «Стильный интерфейс») + переключатель
+ *          «Сейчас смотрят». Раздел вставляется сразу после «Стильный интерфейс»,
+ *          а не в конец списка. Иконка — гамбургер.
+ * Источник DOM: ядро bylampa (items-line / card-episode / data-component в настройках).
+ * Author: yoruser | License: MIT
  */
 (function () {
     'use strict';
     if (typeof Lampa === 'undefined') return;
 
-    var TITLE_RE = /сейчас\s+смотрят/i;
-    var HIDE_CLS = 'iface-hidden-line';
-    var STYLE_ID = 'iface_fix_styles';
-    var SETTINGS_DONE = false;
+    var TITLE_RE  = /сейчас\s+смотрят/i;
+    var HIDE_CLS  = 'iface-hidden-line';
+    var STYLE_ID  = 'iface_fix_styles';
+    var ORDER_ID  = 'iface_fix_order';
+    var DONE      = false;
 
-    // Иконка "три параллельные линии" (гамбургер)
-    var FIXES_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
-        '<line x1="3" y1="6" x2="21" y2="6"/>' +
-        '<line x1="3" y1="12" x2="21" y2="12"/>' +
-        '<line x1="3" y1="18" x2="21" y2="18"/>' +
-        '</svg>';
+    // Иконка: три параллельные линии
+    var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+               '<line x1="3" y1="6" x2="21" y2="6"/>' +
+               '<line x1="3" y1="12" x2="21" y2="12"/>' +
+               '<line x1="3" y1="18" x2="21" y2="18"/></svg>';
 
-    // 1. Стиль
+    // 1. Стиль скрытия блока
     if (!document.getElementById(STYLE_ID)) {
         var s = document.createElement('style');
         s.id = STYLE_ID;
@@ -26,50 +30,42 @@
         document.head.appendChild(s);
     }
 
-    // 2. Регистрация — добавляем параметр в существующий раздел "Интерфейс"
-    function registerSettings() {
-        if (SETTINGS_DONE) return;
-        if (!Lampa.SettingsApi || !Lampa.SettingsApi.addParam) return;
+    // 2. Раздел «Фиксы» + переключатель внутри него
+    function register() {
+        if (DONE) return;
+        if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+        Lampa.SettingsApi.addComponent({ component: 'fixes', name: 'Фиксы', icon: ICON });
+        Lampa.SettingsApi.addParam({
+            component: 'fixes',
+            param: { name: 'fixes_now_watch', type: 'trigger', default: true },
+            field: { name: 'Сейчас смотрят', description: 'Показывать блок «Сейчас смотрят» на главной' }
+        });
+        DONE = true;
+    }
+    var regTimer = setInterval(function () {
+        if (Lampa.SettingsApi) { clearInterval(regTimer); register(); }
+    }, 300);
+    if (window.appready) register();
+    else Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') register(); });
 
-        // Пробуем добавить в компонент "interface" (штатный раздел "Интерфейс")
-        // Если не сработает — создаём отдельный раздел с иконкой
-        try {
-            Lampa.SettingsApi.addParam({
-                component: 'interface',  // штатный раздел "Интерфейс"
-                param: { name: 'fixes_now_watch', type: 'trigger', default: true },
-                field: { name: 'Сейчас смотрят', description: 'Показывать блок «Сейчас смотрят» на главной', icon: FIXES_ICON }
-            });
-            SETTINGS_DONE = true;
-            console.log('[Interface Fix] ✅ Параметр добавлен в раздел "Интерфейс"');
-        } catch (e) {
-            console.error('[Interface Fix] Не удалось добавить в "interface", создаю отдельный раздел:', e);
-            // Запасной вариант: отдельный раздел с иконкой
-            if (Lampa.SettingsApi.addComponent) {
-                Lampa.SettingsApi.addComponent({ component: 'fixes', name: 'Фиксы', icon: FIXES_ICON });
-                Lampa.SettingsApi.addParam({
-                    component: 'fixes',
-                    param: { name: 'fixes_now_watch', type: 'trigger', default: true },
-                    field: { name: 'Сейчас смотрят', description: 'Показывать блок «Сейчас смотрят» на главной' }
-                });
-                SETTINGS_DONE = true;
-                console.log('[Interface Fix] ✅ Создан отдельный раздел "Фиксы" с иконкой');
-            }
-        }
+    // 3. Порядок: ставим «Фиксы» сразу после «Стильный интерфейс»
+    function reorder() {
+        var fixes  = document.querySelector('[data-component="fixes"]');
+        if (!fixes) return;
+        var anchor = document.querySelector('[data-component="style_interface"]')
+                  || document.querySelector('[data-component="interface"]');
+        if (!anchor || anchor.parentNode !== fixes.parentNode) return;
+        if (anchor.nextElementSibling === fixes) return;   // уже на месте — не трогаем
+        if (window.jQuery) jQuery(anchor).after(fixes);
+        else if (anchor.parentNode) anchor.parentNode.insertBefore(fixes, anchor.nextSibling);
     }
 
-    var regTimer = setInterval(function () {
-        if (Lampa.SettingsApi) { clearInterval(regTimer); registerSettings(); }
-    }, 300);
-    if (window.appready) registerSettings();
-    else Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') registerSettings(); });
-
-    // 3. Скрытие
+    // 4. Скрытие «Сейчас смотрят» (строго по .items-line — без тёмного фона)
     function apply() {
         var show = Lampa.Storage.get('fixes_now_watch', true);
         var hidden = document.querySelectorAll('.' + HIDE_CLS);
         for (var i = 0; i < hidden.length; i++) hidden[i].classList.remove(HIDE_CLS);
         if (show) return;
-
         var titles = document.querySelectorAll('.items-line__title');
         for (var j = 0; j < titles.length; j++) {
             if (!TITLE_RE.test(titles[j].textContent)) continue;
@@ -84,13 +80,17 @@
     }
 
     apply();
+    reorder();
+
+    // 5. Реакция на перерисовку главной и на открытие/закрытие настроек
     var t = null;
     new MutationObserver(function () {
         clearTimeout(t);
-        t = setTimeout(apply, 250);
+        t = setTimeout(function () { apply(); reorder(); }, 250);
     }).observe(document.body, { childList: true, subtree: true });
 
     Lampa.Listener.follow('settings', function (e) {
+        if (e.type === 'open' || e.type === 'close') setTimeout(reorder, 0);
         if (e.type === 'close') apply();
     });
 })();
