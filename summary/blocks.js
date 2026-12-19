@@ -16,7 +16,6 @@
         try {
             if (Lampa.Card) {
                 var cardObj = new Lampa.Card(item, {});
-
                 cardObj.onEnter = function (cardEl, data) {
                     Lampa.Activity.push({
                         component: 'full',
@@ -25,11 +24,9 @@
                         card: data
                     });
                 };
-
                 cardObj.onFocus = function (cardEl) {
                     window.__yoruser_summary_last = cardEl;
                 };
-
                 cardObj.create();
                 return cardObj.render(true);
             }
@@ -54,57 +51,106 @@
         return card;
     }
 
-    function makeWideCard(item) {
-        if (!item || !item.id) {
-            return null;
+    // Получить жанры фильма
+    function getGenres(item) {
+        if (item.genres && Array.isArray(item.genres)) {
+            return item.genres.map(function (g) { return g.name || ''; }).filter(Boolean).join(', ');
+        }
+        if (item.genre_ids && Array.isArray(item.genre_ids)) {
+            return item.genre_ids.join(', ');
+        }
+        return '';
+    }
+
+    // Получить URL постера
+    function getPosterUrl(item) {
+        if (item.backdrop_path) return Lampa.Api.img(item.backdrop_path, 'w1280');
+        if (item.poster_path) return Lampa.Api.img(item.poster_path);
+        if (item.backdrop) return item.backdrop;
+        if (item.poster) return item.poster;
+        return './img/img_broken.svg';
+    }
+
+    // Создать слайдер рекомендаций
+    function makeRecommendationSlider(items) {
+        var currentIndex = 0;
+
+        function renderSlider() {
+            var item = items[currentIndex];
+            if (!item) return;
+
+            var title = item.title || item.name || 'Без названия';
+            var year = ((item.release_date || item.first_air_date || '0000') + '').slice(0, 4);
+            var genres = getGenres(item);
+            var description = item.overview || 'Описание отсутствует';
+            var posterUrl = getPosterUrl(item);
+
+            // Обновить содержимое
+            slider.find('.yoruser-rec-slider__poster-img').attr('src', posterUrl).attr('alt', title);
+            slider.find('.yoruser-rec-slider__title').text(title);
+            slider.find('.yoruser-rec-slider__genres').text(genres);
+            slider.find('.yoruser-rec-slider__year').text(year && year !== '0000' ? year : '');
+            slider.find('.yoruser-rec-slider__description').text(description);
+            slider.find('.yoruser-rec-nav__counter').text((currentIndex + 1) + ' / ' + items.length);
+
+            // Сохранить текущий item для обработчиков
+            slider.data('currentItem', item);
         }
 
-        var title = item.title || item.name || 'Без названия';
-        var year = ((item.release_date || item.first_air_date || '0000') + '').slice(0, 4);
-        var description = item.overview || 'Описание отсутствует';
-
-        var imageUrl = '';
-        if (item.backdrop_path) {
-            imageUrl = Lampa.Api.img(item.backdrop_path, 'w780');
-        } else if (item.poster_path) {
-            imageUrl = Lampa.Api.img(item.poster_path);
-        } else if (item.backdrop) {
-            imageUrl = item.backdrop;
-        } else if (item.poster) {
-            imageUrl = item.poster;
+        function goNext() {
+            currentIndex = (currentIndex + 1) % items.length;
+            renderSlider();
         }
 
-        var card = $(
-            '<div class="yoruser-summary-wide-card selector">' +
-                '<div class="yoruser-summary-wide-card__image">' +
-                    '<img src="' + (imageUrl || './img/img_broken.svg') + '" alt="' + title + '">' +
+        function goPrev() {
+            currentIndex = (currentIndex - 1 + items.length) % items.length;
+            renderSlider();
+        }
+
+        function openCurrent() {
+            var item = slider.data('currentItem');
+            if (item && item.id) {
+                Lampa.Activity.push({
+                    component: 'full',
+                    id: item.id,
+                    method: item.name ? 'tv' : 'movie',
+                    card: item
+                });
+            }
+        }
+
+        var slider = $(
+            '<div class="yoruser-rec-slider">' +
+                '<div class="yoruser-rec-slider__poster selector">' +
+                    '<img class="yoruser-rec-slider__poster-img" src="" alt="">' +
                 '</div>' +
-                '<div class="yoruser-summary-wide-card__content">' +
-                    '<div class="yoruser-summary-wide-card__header">' +
-                        '<div class="yoruser-summary-wide-card__title">' + title + '</div>' +
-                        (year && year !== '0000' ? '<div class="yoruser-summary-wide-card__year">' + year + '</div>' : '') +
-                    '</div>' +
-                    '<div class="yoruser-summary-wide-card__description">' + description + '</div>' +
+                '<div class="yoruser-rec-slider__info">' +
+                    '<div class="yoruser-rec-slider__title"></div>' +
+                    '<div class="yoruser-rec-slider__genres"></div>' +
+                    '<div class="yoruser-rec-slider__year"></div>' +
+                    '<div class="yoruser-rec-slider__description"></div>' +
                 '</div>' +
             '</div>'
         );
 
-        card.data('item', item);
-
-        card.on('hover:focus', function () {
-            window.__yoruser_summary_last = card[0];
+        // Обработчики
+        slider.find('.yoruser-rec-slider__poster').on('hover:enter', function () {
+            openCurrent();
         });
 
-        card.on('hover:enter', function () {
-            Lampa.Activity.push({
-                component: 'full',
-                id: item.id,
-                method: item.name ? 'tv' : 'movie',
-                card: item
-            });
+        slider.find('.yoruser-rec-slider__info').on('hover:enter', function () {
+            goNext();
         });
 
-        return card;
+        // Начальный рендер
+        renderSlider();
+
+        return {
+            element: slider,
+            goNext: goNext,
+            goPrev: goPrev,
+            openCurrent: openCurrent
+        };
     }
 
     window.YoruserSummaryBlocks = {
@@ -134,41 +180,38 @@
                         }
                     });
 
+                    // Блок рекомендаций — слайдер
                     recommendationBlocks.forEach(function (cat) {
-                        var VISIBLE_COUNT = 6;
-                        var visibleItems = cat.items.slice(0, VISIBLE_COUNT);
-                        var hiddenItems = cat.items.slice(VISIBLE_COUNT);
+                        var sliderObj = makeRecommendationSlider(cat.items);
 
                         var lineDiv = $(
-                            '<div class="yoruser-summary-line yoruser-summary-line--wide">' +
+                            '<div class="yoruser-summary-line yoruser-summary-line--rec">' +
                                 '<div class="yoruser-summary-line__header">' +
                                     '<div class="yoruser-summary-line__title">' + cat.title + '</div>' +
-                                    (hiddenItems.length > 0 ? '<div class="yoruser-summary-more-btn selector">Ещё (' + hiddenItems.length + ')</div>' : '') +
+                                    '<div class="yoruser-rec-nav">' +
+                                        '<div class="yoruser-rec-nav__btn selector" data-dir="prev">◄</div>' +
+                                        '<div class="yoruser-rec-nav__counter">1 / ' + cat.items.length + '</div>' +
+                                        '<div class="yoruser-rec-nav__btn selector" data-dir="next">►</div>' +
+                                    '</div>' +
                                 '</div>' +
-                                '<div class="yoruser-summary-line__cards yoruser-summary-line__cards--wide"></div>' +
                             '</div>'
                         );
-                        var wrap = lineDiv.find('.yoruser-summary-line__cards--wide');
 
-                        visibleItems.forEach(function (item) {
-                            var card = makeWideCard(item);
-                            if (card) wrap.append(card);
+                        // Вставить слайдер
+                        lineDiv.append(sliderObj.element);
+
+                        // Обработчики кнопок навигации
+                        lineDiv.find('.yoruser-rec-nav__btn[data-dir="next"]').on('hover:enter', function () {
+                            sliderObj.goNext();
                         });
-
-                        if (hiddenItems.length > 0) {
-                            var moreBtn = lineDiv.find('.yoruser-summary-more-btn');
-                            moreBtn.on('hover:enter', function () {
-                                hiddenItems.forEach(function (item) {
-                                    var card = makeWideCard(item);
-                                    if (card) wrap.append(card);
-                                });
-                                moreBtn.remove();
-                            });
-                        }
+                        lineDiv.find('.yoruser-rec-nav__btn[data-dir="prev"]').on('hover:enter', function () {
+                            sliderObj.goPrev();
+                        });
 
                         body.append(lineDiv);
                     });
 
+                    // Обычные блоки
                     regularBlocks.forEach(function (cat) {
                         if (Lampa.Line) {
                             var line = new Lampa.Line({
@@ -181,9 +224,7 @@
                                     }
                                 }
                             });
-
                             line.create();
-
                             line.on('instance', function (item, data) {
                                 item.onEnter = function (cardEl, cardData) {
                                     Lampa.Activity.push({
@@ -197,7 +238,6 @@
                                     window.__yoruser_summary_last = cardEl;
                                 };
                             });
-
                             body.append(line.render());
                         } else {
                             var lineDiv = $(
