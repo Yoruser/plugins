@@ -26,9 +26,9 @@ window.YoruserSummaryStyles = `
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
-    padding: 2em 0;
+    padding: 1.5em 0;
     margin: 0 1em 1.6em;
-    min-height: 450px;
+    min-height: 320px;
     transition: background-image 0.4s ease;
 }
 .yoruser-summary-line--rec::before {
@@ -56,7 +56,7 @@ window.YoruserSummaryStyles = `
 /* Заголовок и счётчик в правом нижнем углу */
 .yoruser-rec-footer {
     position: absolute;
-    bottom: 20px;
+    bottom: 15px;
     right: 20px;
     display: flex;
     align-items: baseline;
@@ -64,12 +64,12 @@ window.YoruserSummaryStyles = `
     z-index: 10;
 }
 .yoruser-rec-footer__title {
-    font-size: 1.3em;
+    font-size: 1.5em;
     font-weight: 600;
     color: #1a1a1a;
 }
 .yoruser-rec-footer__counter {
-    font-size: 1.1em;
+    font-size: 1.3em;
     color: #666;
 }
 
@@ -150,25 +150,25 @@ window.YoruserSummaryStyles = `
     cursor: pointer;
 }
 .yoruser-rec-slider__title {
-    font-size: 2em;
+    font-size: 2.5em;
     font-weight: 700;
     margin-bottom: 0.5em;
     line-height: 1.25;
     color: #1a1a1a;
 }
 .yoruser-rec-slider__year {
-    font-size: 1.2em;
+    font-size: 1.5em;
     color: #666;
-    margin-bottom: 1.2em;
+    margin-bottom: 1em;
 }
 .yoruser-rec-slider__description {
-    font-size: 1.2em;
+    font-size: 1.4em;
     line-height: 1.55;
     color: #333;
-    margin-bottom: 1.2em;
+    margin-bottom: 1em;
 }
 .yoruser-rec-slider__genres {
-    font-size: 1.1em;
+    font-size: 1.3em;
     color: #555;
     font-style: italic;
 }
