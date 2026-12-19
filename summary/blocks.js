@@ -114,15 +114,16 @@
             enter: function () { recNav.open(); },
             up: function () {
                 Lampa.Controller.toggle('content');
-                if (typeof Navigator !== 'undefined' && Navigator.canmove && Navigator.canmove('up')) {
-                    Navigator.move('up');
-                }
+                setTimeout(function () {
+                    if (typeof Navigator !== 'undefined' && Navigator.canmove && Navigator.canmove('up')) Navigator.move('up');
+                    else Lampa.Controller.toggle('head');
+                }, 0);
             },
             down: function () {
                 Lampa.Controller.toggle('content');
-                if (typeof Navigator !== 'undefined' && Navigator.canmove && Navigator.canmove('down')) {
-                    Navigator.move('down');
-                }
+                setTimeout(function () {
+                    if (typeof Navigator !== 'undefined' && Navigator.canmove && Navigator.canmove('down')) Navigator.move('down');
+                }, 0);
             },
             back: function () { Lampa.Activity.backward(); }
         });
@@ -165,7 +166,11 @@
                                 lineDiv.find('.yoruser-rec-zone--left').on('click', recNav.prev);
                                 lineDiv.find('.yoruser-rec-zone--right').on('click', recNav.next);
 
-                                lineDiv.on('hover:focus', function () { Lampa.Controller.toggle('yoruser_rec'); });
+                                // КЛЮЧ: запоминаем блок как last, чтобы move('down') шёл от него
+                                lineDiv.on('hover:focus', function () {
+                                    window.__yoruser_summary_last = lineDiv[0];
+                                    Lampa.Controller.toggle('yoruser_rec');
+                                });
 
                                 body.append(lineDiv);
                             });
