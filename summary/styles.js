@@ -18,7 +18,32 @@ window.YoruserSummaryStyles = `
 }
 .yoruser-summary-empty { padding: 3em; text-align: center; opacity: .6; }
 
-/* Блок рекомендаций — адаптивная сетка */
+/* Заголовок с кнопкой "Ещё" */
+.yoruser-summary-line--wide .yoruser-summary-line__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 1em;
+    margin-bottom: 0.7em;
+}
+.yoruser-summary-line--wide .yoruser-summary-line__title {
+    margin: 0;
+}
+.yoruser-summary-more-btn {
+    background: rgba(74, 158, 255, 0.2);
+    color: #4a9eff;
+    padding: 0.4em 1em;
+    border-radius: 0.4em;
+    font-size: 0.9em;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.yoruser-summary-more-btn:hover,
+.yoruser-summary-more-btn.focus {
+    background: rgba(74, 158, 255, 0.3);
+}
+
+/* Сетка карточек */
 .yoruser-summary-line--wide .yoruser-summary-line__cards--wide {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -31,6 +56,8 @@ window.YoruserSummaryStyles = `
     overflow: hidden;
     transition: transform 0.2s, background 0.2s;
     cursor: pointer;
+    display: flex;
+    flex-direction: column;
 }
 .yoruser-summary-wide-card:hover,
 .yoruser-summary-wide-card.focus {
@@ -42,6 +69,7 @@ window.YoruserSummaryStyles = `
     aspect-ratio: 16 / 9;
     overflow: hidden;
     background: #2a2a2a;
+    flex-shrink: 0;
 }
 .yoruser-summary-wide-card__image img {
     width: 100%;
@@ -51,6 +79,9 @@ window.YoruserSummaryStyles = `
 }
 .yoruser-summary-wide-card__content {
     padding: 0.8em;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
 }
 .yoruser-summary-wide-card__header {
     display: flex;
@@ -78,38 +109,6 @@ window.YoruserSummaryStyles = `
     font-size: 0.85em;
     line-height: 1.4;
     opacity: 0.8;
-    display: -webkit-box;
-    -webkit-line-clamp: 4;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    max-height: 4.8em;
-}
-
-/* Кнопка "Ещё" */
-.yoruser-summary-more {
-    min-height: 200px;
-    background: rgba(255,255,255,0.08);
-    border-radius: 0.5em;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: background 0.2s, transform 0.2s;
-}
-.yoruser-summary-more:hover,
-.yoruser-summary-more.focus {
-    background: rgba(255,255,255,0.15);
-    transform: scale(1.02);
-}
-.yoruser-summary-more__icon {
-    font-size: 3em;
-    font-weight: 300;
-    margin-bottom: 0.5em;
-    color: #4a9eff;
-}
-.yoruser-summary-more__text {
-    font-size: 1.1em;
-    opacity: 0.8;
+    flex: 1;
 }
 `;
