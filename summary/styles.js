@@ -18,81 +18,100 @@ window.YoruserSummaryStyles = `
 }
 .yoruser-summary-empty { padding: 3em; text-align: center; opacity: .6; }
 
-/* Блок рекомендаций — фон из постера без затемнения */
+/* Блок рекомендаций — фон с размытием */
 .yoruser-summary-line--rec {
+    position: relative;
     border-radius: 0.8em;
     overflow: hidden;
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
-    padding: 1em 0;
-    margin: 0 auto 1.6em;
-    max-width: 1000px;
-    width: 100%;
+    padding: 2em 4em;
+    margin: 0 1em 1.6em;
+    min-height: 400px;
     transition: background-image 0.4s ease;
-    position: relative;
 }
-.yoruser-rec-nav {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 0.8em;
-    padding: 0 1em 1em;
+.yoruser-summary-line--rec::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: inherit;
+    filter: blur(20px) brightness(1.3);
+    z-index: 0;
 }
-.yoruser-rec-nav__btn {
-    width: 40px;
-    height: 40px;
-    background: rgba(74, 158, 255, 0.25);
+.yoruser-summary-line--rec::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(to right, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.85) 40%, rgba(255,255,255,0.3) 100%);
+    z-index: 1;
+}
+
+/* Кнопки навигации по бокам */
+.yoruser-rec-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 50px;
+    height: 50px;
+    background: rgba(74, 158, 255, 0.3);
     color: #4a9eff;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.1em;
+    font-size: 1.3em;
     cursor: pointer;
     transition: background 0.2s;
+    z-index: 10;
 }
-.yoruser-rec-nav__btn:hover,
-.yoruser-rec-nav__btn.focus {
-    background: rgba(74, 158, 255, 0.5);
+.yoruser-rec-nav-btn[data-dir="prev"] {
+    left: 10px;
 }
-.yoruser-rec-nav__counter {
-    font-size: 0.95em;
-    opacity: 0.9;
-    min-width: 70px;
-    text-align: center;
-    color: #fff;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+.yoruser-rec-nav-btn[data-dir="next"] {
+    right: 10px;
+}
+.yoruser-rec-nav-btn:hover,
+.yoruser-rec-nav-btn.focus {
+    background: rgba(74, 158, 255, 0.6);
 }
 
-/* Слайдер с боковыми зонами навигации */
+/* Заголовок и счётчик в правом нижнем углу */
+.yoruser-rec-footer {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    display: flex;
+    align-items: baseline;
+    gap: 1em;
+    z-index: 10;
+}
+.yoruser-rec-footer__title {
+    font-size: 1.2em;
+    font-weight: 600;
+    color: #1a1a1a;
+}
+.yoruser-rec-footer__counter {
+    font-size: 1em;
+    color: #666;
+}
+
+/* Слайдер */
 .yoruser-rec-slider {
     display: flex;
     gap: 1.5em;
-    padding: 0 1em;
     align-items: flex-start;
     position: relative;
+    z-index: 5;
 }
 
-/* Кликабельные зоны по бокам */
-.yoruser-rec-slider::before,
-.yoruser-rec-slider::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 60px;
-    cursor: pointer;
-    z-index: 10;
-}
-.yoruser-rec-slider::before {
-    left: 0;
-}
-.yoruser-rec-slider::after {
-    right: 0;
-}
-
-/* Вертикальный постер 2:3, уменьшен на 50px */
+/* Вертикальный постер 2:3 */
 .yoruser-rec-slider__poster {
     width: 250px;
     flex-shrink: 0;
@@ -102,9 +121,7 @@ window.YoruserSummaryStyles = `
     background: #1c1c22;
     cursor: pointer;
     transition: transform 0.2s;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-    position: relative;
-    z-index: 5;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
 }
 .yoruser-rec-slider__poster:hover,
 .yoruser-rec-slider__poster.focus {
@@ -118,51 +135,35 @@ window.YoruserSummaryStyles = `
     display: block;
 }
 
-/* Инфо-блок с полупрозрачной подложкой для читаемости */
+/* Инфо-блок */
 .yoruser-rec-slider__info {
     flex: 1;
     display: flex;
     flex-direction: column;
-    padding: 0.5em 1em;
+    padding: 0.5em 0;
     cursor: pointer;
-    border-radius: 0.5em;
-    background: rgba(0,0,0,0.4);
-    transition: background 0.2s;
-    position: relative;
-    z-index: 5;
-}
-.yoruser-rec-slider__info:hover,
-.yoruser-rec-slider__info.focus {
-    background: rgba(0,0,0,0.5);
 }
 .yoruser-rec-slider__title {
     font-size: 1.7em;
     font-weight: 700;
     margin-bottom: 0.4em;
     line-height: 1.25;
-    color: #fff;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+    color: #1a1a1a;
 }
 .yoruser-rec-slider__year {
     font-size: 1em;
-    opacity: 0.85;
+    color: #666;
     margin-bottom: 1em;
-    color: #e0e0e0;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
 }
 .yoruser-rec-slider__description {
     font-size: 1.05em;
     line-height: 1.55;
-    opacity: 0.95;
-    color: #f0f0f4;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.7);
+    color: #333;
     margin-bottom: 1em;
 }
 .yoruser-rec-slider__genres {
     font-size: 0.95em;
-    opacity: 0.8;
+    color: #555;
     font-style: italic;
-    color: #d0d0d8;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
 }
 `;
