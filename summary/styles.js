@@ -74,7 +74,7 @@ window.YoruserSummaryStyles = `
     display: flex;
     gap: 2em;
     align-items: flex-start;
-    padding: 0 1em 0 0;   /* слева 0 — постер вровень с карточками других строк */
+    padding: 0 1em 0 10px;   /* ← отступ слева 10px */
 }
 .yoruser-rec-slider__poster {
     width: 300px;
