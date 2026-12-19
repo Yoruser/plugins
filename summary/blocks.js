@@ -1,6 +1,24 @@
 (function () {
     'use strict';
 
+    var genresCache = { movie: [], tv: [] };
+
+    function loadGenres(type, callback) {
+        if (genresCache[type].length) {
+            callback(genresCache[type]);
+            return;
+        }
+
+        var url = Lampa.TMDB.api('genre/' + type + '/list?api_key=' + Lampa.TMDB.key() + '&language=' + (Lampa.Storage.field('tmdb_lang') || 'ru'));
+        
+        Lampa.Reguest.silent(url, function (data) {
+            genresCache[type] = data.genres || [];
+            callback(genresCache[type]);
+        }, function () {
+            callback([]);
+        });
+    }
+
     function isRecommendationBlock(cat) {
         var title = (cat.title || '').toLowerCase();
         return title.indexOf('рекомендуем') >= 0 ||
@@ -47,11 +65,17 @@
         return card;
     }
 
-    function getGenres(item) {
-        if (item.genres && Array.isArray(item.genres)) {
-            return item.genres.map(function (g) { return g.name || ''; }).filter(Boolean).join(', ');
-        }
-        return '';
+    function getGenresText(item) {
+        var type = item.name ? 'tv' : 'movie';
+        var ids = item.genre_ids || [];
+        var genres = genresCache[type] || [];
+        
+        if (!ids.length) return '';
+        
+        return ids.map(function (id) {
+            var genre = genres.find(function (g) { return g.id === id; });
+            return genre ? genre.name : '';
+        }).filter(Boolean).join(', ');
     }
 
     function getPosterUrl(item) {
@@ -68,7 +92,7 @@
         return '';
     }
 
-    function makeRecommendationSlider(items, blockEl, counterEl) {
+    function makeRecommendationSlider(items, blockEl, counterEl, titleEl) {
         var currentIndex = 0;
 
         function renderSlider() {
@@ -77,7 +101,7 @@
 
             var title = item.title || item.name || 'Без названия';
             var year = ((item.release_date || item.first_air_date || '0000') + '').slice(0, 4);
-            var genres = getGenres(item);
+            var genres = getGenresText(item);
             var description = item.overview || 'Описание отсутствует';
             var posterUrl = getPosterUrl(item);
             var bgUrl = getBackgroundUrl(item);
@@ -93,7 +117,6 @@
                 counterEl.text((currentIndex + 1) + ' / ' + items.length);
             }
 
-            // Фон блока — только постер, без затемнения
             if (blockEl && blockEl.length) {
                 if (bgUrl) {
                     blockEl.css('background-image', 'url("' + bgUrl + '")');
@@ -177,69 +200,75 @@
                         }
                     });
 
-                    recommendationBlocks.forEach(function (cat) {
-                        var lineDiv = $(
-                            '<div class="yoruser-summary-line yoruser-summary-line--rec">' +
-                                '<div class="yoruser-rec-nav">' +
-                                    '<div class="yoruser-rec-nav__btn selector" data-dir="prev">◄</div>' +
-                                    '<div class="yoruser-rec-nav__counter">1 / ' + cat.items.length + '</div>' +
-                                    '<div class="yoruser-rec-nav__btn selector" data-dir="next">►</div>' +
-                                '</div>' +
-                            '</div>'
-                        );
+                    // Загружаем жанры перед рендером рекомендаций
+                    loadGenres('movie', function () {
+                        loadGenres('tv', function () {
+                            recommendationBlocks.forEach(function (cat) {
+                                var lineDiv = $(
+                                    '<div class="yoruser-summary-line yoruser-summary-line--rec">' +
+                                        '<div class="yoruser-rec-nav-btn selector" data-dir="prev">◄</div>' +
+                                        '<div class="yoruser-rec-nav-btn selector" data-dir="next">►</div>' +
+                                        '<div class="yoruser-rec-footer">' +
+                                            '<div class="yoruser-rec-footer__title">Рекомендации</div>' +
+                                            '<div class="yoruser-rec-footer__counter">1 / ' + cat.items.length + '</div>' +
+                                        '</div>' +
+                                    '</div>'
+                                );
 
-                        var counterEl = lineDiv.find('.yoruser-rec-nav__counter');
-                        var sliderObj = makeRecommendationSlider(cat.items, lineDiv, counterEl);
-                        lineDiv.append(sliderObj.element);
+                                var counterEl = lineDiv.find('.yoruser-rec-footer__counter');
+                                var sliderObj = makeRecommendationSlider(cat.items, lineDiv, counterEl);
+                                lineDiv.append(sliderObj.element);
 
-                        lineDiv.find('.yoruser-rec-nav__btn[data-dir="next"]').on('hover:enter', sliderObj.goNext);
-                        lineDiv.find('.yoruser-rec-nav__btn[data-dir="prev"]').on('hover:enter', sliderObj.goPrev);
+                                lineDiv.find('.yoruser-rec-nav-btn[data-dir="next"]').on('hover:enter', sliderObj.goNext);
+                                lineDiv.find('.yoruser-rec-nav-btn[data-dir="prev"]').on('hover:enter', sliderObj.goPrev);
 
-                        body.append(lineDiv);
-                    });
-
-                    regularBlocks.forEach(function (cat) {
-                        if (Lampa.Line) {
-                            var line = new Lampa.Line({
-                                title: cat.title,
-                                items: cat.items,
-                                params: { items: { mapping: 'line', view: 7 } }
+                                body.append(lineDiv);
                             });
-                            line.create();
-                            line.on('instance', function (item, data) {
-                                item.onEnter = function (cardEl, cardData) {
-                                    Lampa.Activity.push({
-                                        component: 'full', id: cardData.id,
-                                        method: cardData.name ? 'tv' : 'movie', card: cardData
+
+                            regularBlocks.forEach(function (cat) {
+                                if (Lampa.Line) {
+                                    var line = new Lampa.Line({
+                                        title: cat.title,
+                                        items: cat.items,
+                                        params: { items: { mapping: 'line', view: 7 } }
                                     });
-                                };
-                                item.onFocus = function (cardEl) {
-                                    window.__yoruser_summary_last = cardEl;
-                                };
+                                    line.create();
+                                    line.on('instance', function (item, data) {
+                                        item.onEnter = function (cardEl, cardData) {
+                                            Lampa.Activity.push({
+                                                component: 'full', id: cardData.id,
+                                                method: cardData.name ? 'tv' : 'movie', card: cardData
+                                            });
+                                        };
+                                        item.onFocus = function (cardEl) {
+                                            window.__yoruser_summary_last = cardEl;
+                                        };
+                                    });
+                                    body.append(line.render());
+                                } else {
+                                    var lineDiv = $(
+                                        '<div class="yoruser-summary-line">' +
+                                            '<div class="yoruser-summary-line__title">' + cat.title + '</div>' +
+                                            '<div class="yoruser-summary-line__cards"></div>' +
+                                        '</div>'
+                                    );
+                                    var wrap = lineDiv.find('.yoruser-summary-line__cards');
+                                    cat.items.forEach(function (item) {
+                                        var card = makeCard(item);
+                                        if (card) wrap.append(card);
+                                    });
+                                    body.append(lineDiv);
+                                }
                             });
-                            body.append(line.render());
-                        } else {
-                            var lineDiv = $(
-                                '<div class="yoruser-summary-line">' +
-                                    '<div class="yoruser-summary-line__title">' + cat.title + '</div>' +
-                                    '<div class="yoruser-summary-line__cards"></div>' +
-                                '</div>'
-                            );
-                            var wrap = lineDiv.find('.yoruser-summary-line__cards');
-                            cat.items.forEach(function (item) {
-                                var card = makeCard(item);
-                                if (card) wrap.append(card);
-                            });
-                            body.append(lineDiv);
-                        }
+
+                            if (Lampa.Layer && Lampa.Layer.visible) {
+                                Lampa.Layer.visible(body[0]);
+                            }
+
+                            console.log('[Сводка] Готово');
+                            resolve();
+                        });
                     });
-
-                    if (Lampa.Layer && Lampa.Layer.visible) {
-                        Lampa.Layer.visible(body[0]);
-                    }
-
-                    console.log('[Сводка] Готово');
-                    resolve();
                 }, function (error) {
                     console.error('[Сводка] Ошибка:', error);
                     body.empty();
