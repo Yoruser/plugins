@@ -18,15 +18,14 @@ window.YoruserSummaryStyles = `
 }
 .yoruser-summary-empty { padding: 3em; text-align: center; opacity: .6; }
 
-/* Горизонтальные карточки для блока рекомендаций (вертикальная раскладка) */
+/* Блок рекомендаций — адаптивная сетка */
 .yoruser-summary-line--wide .yoruser-summary-line__cards--wide {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 1em;
     padding: 0 1em;
 }
 .yoruser-summary-wide-card {
-    width: calc(33.333% - 0.67em);
     background: rgba(255,255,255,0.05);
     border-radius: 0.5em;
     overflow: hidden;
@@ -40,45 +39,55 @@ window.YoruserSummaryStyles = `
 }
 .yoruser-summary-wide-card__image {
     width: 100%;
-    height: 180px;
+    aspect-ratio: 16 / 9;
     overflow: hidden;
+    background: #2a2a2a;
 }
 .yoruser-summary-wide-card__image img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    display: block;
 }
 .yoruser-summary-wide-card__content {
     padding: 0.8em;
 }
+.yoruser-summary-wide-card__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5em;
+    margin-bottom: 0.5em;
+}
 .yoruser-summary-wide-card__title {
     font-size: 1em;
     font-weight: 600;
-    margin-bottom: 0.3em;
     line-height: 1.3;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
 }
 .yoruser-summary-wide-card__year {
-    font-size: 0.85em;
+    font-size: 0.9em;
     opacity: 0.7;
-    margin-bottom: 0.5em;
+    flex-shrink: 0;
 }
 .yoruser-summary-wide-card__description {
     font-size: 0.85em;
     line-height: 1.4;
     opacity: 0.8;
     display: -webkit-box;
-    -webkit-line-clamp: 3;
+    -webkit-line-clamp: 4;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    max-height: 4.8em;
 }
 
 /* Кнопка "Ещё" */
 .yoruser-summary-more {
-    width: calc(33.333% - 0.67em);
-    height: 280px;
+    min-height: 200px;
     background: rgba(255,255,255,0.08);
     border-radius: 0.5em;
     display: flex;
@@ -97,6 +106,7 @@ window.YoruserSummaryStyles = `
     font-size: 3em;
     font-weight: 300;
     margin-bottom: 0.5em;
+    color: #4a9eff;
 }
 .yoruser-summary-more__text {
     font-size: 1.1em;
