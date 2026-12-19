@@ -1,28 +1,23 @@
 /**
  * Plugin: Interface Fix
- *   v2.5 — раздел-подменю «Фиксы» (как «Стильный интерфейс») + переключатель
- *          «Сейчас смотрят». Раздел вставляется сразу после «Стильный интерфейс»,
- *          а не в конец списка. Иконка — гамбургер.
- * Источник DOM: ядро bylampa (items-line / card-episode / data-component в настройках).
- * Author: yoruser | License: MIT
+ *   v3.0 — раздел «Фиксы» (как «Стильный интерфейс») + тумблер «Сейчас смотрят».
+ *   Раздел вставляется рядом с «Интерфейс», а не в конец списка.
+ *   Механика повторяет interface.js: addComponent + addParam(component:'fixes').
  */
 (function () {
     'use strict';
     if (typeof Lampa === 'undefined') return;
 
-    var TITLE_RE  = /сейчас\s+смотрят/i;
-    var HIDE_CLS  = 'iface-hidden-line';
-    var STYLE_ID  = 'iface_fix_styles';
-    var ORDER_ID  = 'iface_fix_order';
-    var DONE      = false;
+    var TITLE_RE = /сейчас\s+смотрят/i;
+    var HIDE_CLS = 'iface-hidden-line';
+    var STYLE_ID = 'iface_fix_styles';
+    var DONE = false;
 
-    // Иконка: три параллельные линии
     var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
                '<line x1="3" y1="6" x2="21" y2="6"/>' +
                '<line x1="3" y1="12" x2="21" y2="12"/>' +
                '<line x1="3" y1="18" x2="21" y2="18"/></svg>';
 
-    // 1. Стиль скрытия блока
     if (!document.getElementById(STYLE_ID)) {
         var s = document.createElement('style');
         s.id = STYLE_ID;
@@ -30,7 +25,7 @@
         document.head.appendChild(s);
     }
 
-    // 2. Раздел «Фиксы» + переключатель внутри него
+    // Раздел + тумблеры на его экране
     function register() {
         if (DONE) return;
         if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
@@ -48,19 +43,19 @@
     if (window.appready) register();
     else Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') register(); });
 
-    // 3. Порядок: ставим «Фиксы» сразу после «Стильный интерфейс»
+    // Порядок: «Фиксы» сразу после «Интерфейс» (якорь из дампа interface.js)
     function reorder() {
-        var fixes  = document.querySelector('[data-component="fixes"]');
+        var fixes = document.querySelector('[data-component="fixes"]');
         if (!fixes) return;
-        var anchor = document.querySelector('[data-component="style_interface"]')
-                  || document.querySelector('[data-component="interface"]');
+        var anchor = document.querySelector('[data-component="interface"]')
+                  || document.querySelector('[data-component="style_interface"]');
         if (!anchor || anchor.parentNode !== fixes.parentNode) return;
-        if (anchor.nextElementSibling === fixes) return;   // уже на месте — не трогаем
+        if (anchor.nextElementSibling === fixes) return;
         if (window.jQuery) jQuery(anchor).after(fixes);
         else if (anchor.parentNode) anchor.parentNode.insertBefore(fixes, anchor.nextSibling);
     }
 
-    // 4. Скрытие «Сейчас смотрят» (строго по .items-line — без тёмного фона)
+    // Скрытие блока (строго .items-line — без тёмного фона)
     function apply() {
         var show = Lampa.Storage.get('fixes_now_watch', true);
         var hidden = document.querySelectorAll('.' + HIDE_CLS);
@@ -79,16 +74,12 @@
         }
     }
 
-    apply();
-    reorder();
-
-    // 5. Реакция на перерисовку главной и на открытие/закрытие настроек
+    apply(); reorder();
     var t = null;
     new MutationObserver(function () {
         clearTimeout(t);
         t = setTimeout(function () { apply(); reorder(); }, 250);
     }).observe(document.body, { childList: true, subtree: true });
-
     Lampa.Listener.follow('settings', function (e) {
         if (e.type === 'open' || e.type === 'close') setTimeout(reorder, 0);
         if (e.type === 'close') apply();
