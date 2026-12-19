@@ -1,6 +1,6 @@
 /**
  * Plugin: Interface Fix
- *   v4.6 — исправлен переключатель быстрого меню (устойчивая проверка значения)
+ *   v4.7 — переключатель через CSS-скрытие (без removeMenu)
  *
  *   Автор: yoruser | Лицензия: MIT
  */
@@ -11,10 +11,8 @@
     var HIDE_CLS = 'iface-hidden-line';
     var STYLE_ID = 'iface_fix_styles';
     var MENU_CLS = 'iface-quick-menu';
+    var OFF_CLS = 'iface-menu-off';
 
-    // ============================================================
-    // 1. СТИЛИ
-    // ============================================================
     if (!document.getElementById(STYLE_ID)) {
         var s = document.createElement('style');
         s.id = STYLE_ID;
@@ -25,17 +23,16 @@
             '.card-episode__footer{grid-template-columns:1fr!important;gap:0!important}',
             '.card-episode__footer{padding-left:0!important;margin-left:0!important}',
             '.card-episode__footer .card__left{margin-left:0!important;padding-left:0!important;width:100%!important}',
-            '.' + MENU_CLS + ' .iface-quick-item.focus{background:rgba(255,255,255,.22);border-color:#fff;}'
+            '.' + MENU_CLS + ' .iface-quick-item.focus{background:rgba(255,255,255,.22);border-color:#fff;}',
+            '.' + OFF_CLS + '{display:none!important}'
         ].join('\n');
         document.head.appendChild(s);
     }
 
-    // ============================================================
-    // 2. МЕНЮ «ФИКСЫ» + ПАРАМЕТРЫ
-    // ============================================================
     var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
                '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/>' +
                '<line x1="3" y1="18" x2="21" y2="18"/></svg>';
+
     var DONE = false;
     function register() {
         if (DONE) return;
@@ -46,7 +43,7 @@
             field: { name: 'Сейчас смотрят', description: 'Показывать блок на главной' } });
         Lampa.SettingsApi.addParam({ component: 'fixes',
             param: { name: 'fixes_quick_menu', type: 'trigger', default: true },
-            field: { name: 'Быстрое меню', description: 'Показывать меню «Избранное / История» в шапке карточки' } });
+            field: { name: 'Быстрое меню', description: 'Показывать меню в шапке карточки' } });
         DONE = true;
     }
     var rt = setInterval(function () { if (Lampa.SettingsApi) { clearInterval(rt); register(); } }, 300);
@@ -63,9 +60,6 @@
         else if (a.parentNode) a.parentNode.insertBefore(f, a.nextSibling);
     }
 
-    // ============================================================
-    // 3. СКРЫТИЕ БЛОКА «СЕЙЧАС СМОТРЯТ»
-    // ============================================================
     var RE = /сейчас\s+смотрят/i;
     function apply() {
         var show = Lampa.Storage.get('fixes_now_watch', true);
@@ -82,9 +76,6 @@
         }
     }
 
-    // ============================================================
-    // 4. БЫСТРОЕ МЕНЮ В ШАПКЕ (с исправленным переключателем)
-    // ============================================================
     var NAV = [
         { label: 'Избранное', component: 'bookmarks' },
         { label: 'История',   component: 'history' }
@@ -95,38 +86,15 @@
         var now = Date.now();
         if (now - lastNav < 400) return;
         lastNav = now;
-        try {
-            Lampa.Activity.push({ url: '', component: item.component, title: item.label });
-        } catch (e) {
-            console.error('[Interface Fix] Не удалось перейти в', item.component, e);
-        }
+        try { Lampa.Activity.push({ url: '', component: item.component, title: item.label }); }
+        catch (e) { console.error('[Interface Fix] nav error', e); }
     }
 
-    function removeMenu() {
-        var menus = document.querySelectorAll('.' + MENU_CLS);
-        for (var i = 0; i < menus.length; i++) menus[i].remove();
-    }
-
-    // Устойчивая проверка значения триггера
-    function isQuickMenuEnabled() {
-        var raw = Lampa.Storage.get('fixes_quick_menu', true);
-        console.log('[Interface Fix] fixes_quick_menu =', raw, typeof raw);
-        // true если НЕ явно выключено
-        return raw !== false && raw !== 'false' && raw !== 0 && raw !== '0';
-    }
-
+    // Вставка меню — БЕЗ removeMenu, только вставка если нет
     function injectMenu() {
-        var enabled = isQuickMenuEnabled();
-        console.log('[Interface Fix] quick menu enabled:', enabled);
-
-        if (!enabled) { removeMenu(); return; }
-
         var hero = document.querySelector('.full-start');
-        if (!hero) {
-            console.log('[Interface Fix] .full-start не найден');
-            return;
-        }
-        if (hero.querySelector('.' + MENU_CLS)) return; // уже есть
+        if (!hero) return;
+        if (hero.querySelector('.' + MENU_CLS)) return;
 
         var box = document.createElement('div');
         box.className = MENU_CLS;
@@ -149,22 +117,29 @@
 
         hero.style.position = 'relative';
         hero.appendChild(box);
-        console.log('[Interface Fix] меню вставлено');
     }
 
-    // ============================================================
-    // 5. ЗАПУСК
-    // ============================================================
-    apply(); reorder(); injectMenu();
+    // Переключение видимости — через CSS-класс, без удаления DOM
+    function toggleMenu() {
+        var raw = Lampa.Storage.get('fixes_quick_menu', true);
+        var enabled = raw !== false && raw !== 'false';
+        var menus = document.querySelectorAll('.' + MENU_CLS);
+        for (var i = 0; i < menus.length; i++) {
+            if (enabled) menus[i].classList.remove(OFF_CLS);
+            else menus[i].classList.add(OFF_CLS);
+        }
+    }
+
+    apply(); reorder(); injectMenu(); toggleMenu();
 
     var t = null;
     new MutationObserver(function () {
         clearTimeout(t);
-        t = setTimeout(function () { apply(); reorder(); injectMenu(); }, 250);
+        t = setTimeout(function () { apply(); reorder(); injectMenu(); toggleMenu(); }, 250);
     }).observe(document.body, { childList: true, subtree: true });
 
     if (Lampa.Listener) Lampa.Listener.follow('settings', function (e) {
         if (e.type === 'open' || e.type === 'close') setTimeout(reorder, 0);
-        if (e.type === 'close') { apply(); injectMenu(); }
+        if (e.type === 'close') { apply(); toggleMenu(); }
     });
 })();
